@@ -173,7 +173,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9fbfe3f29c42da9449e4026cb56b4591, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gaslighting.StreetLamp
-  startOn: 1
+  startOn: 0
   lightRadius: 7
   intensity: 10
   lightColor: {r: 1, g: 0.72, b: 0.42, a: 1}
@@ -748,11 +748,11 @@ Light:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8111428040433708451}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 12
   m_Type: 0
-  m_Color: {r: 1, g: 0.72, b: 0.42, a: 1}
-  m_Intensity: 705.6001
+  m_Color: {r: 1, g: 0.4, b: 0.15, a: 1}
+  m_Intensity: 0
   m_Range: 17.49496
   m_SpotAngle: 79.61114
   m_InnerSpotAngle: 74.83447
@@ -819,5 +819,5 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gaslighting.FogRevealer
   radius: 7
-  strength: 1
+  strength: 0
   edgeSoftness: 0.06

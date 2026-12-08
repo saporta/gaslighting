@@ -33,6 +33,7 @@ namespace Gaslighting.EditorTools
             FixFlatSurfacesInOpenScenes(silent: true);
             RemoveOldDoorwaysFromOpenScenes();
             IsometricTemplateBuilder.EnsureDoorPairPrefab();
+            IsometricTemplateBuilder.UpgradeDoorPairPrefab(); // hinged leaf + padlock (in place)
 
             // Installed once automatically; if you remove the feature yourself it won't be re-added.
             if (!EditorPrefs.GetBool(NoirInstalledKey, false))

@@ -20,16 +20,16 @@ namespace Gaslighting.EditorTools
         const string SceneDir = Root + "/Scenes";
         const string ScenePath = SceneDir + "/IsometricTemplate.unity";
 
-        class Mats
+        internal class Mats
         {
-            public Material ground, road, wall, prop, player, lantern, metal, bulb, doorFrame, portal, fog, sprite;
+            public Material ground, road, wall, prop, player, lantern, metal, bulb, doorFrame, portal, doorLeaf, brass, fog, sprite;
         }
 
         [MenuItem("Tools/Gaslighting/Rebuild Prefabs Only")]
         public static void RebuildPrefabsOnly()
         {
             if (!EditorUtility.DisplayDialog("Rebuild prefabs?",
-                    "Player, DoorPair and StreetLamp prefabs (and template materials) will be regenerated. " +
+                    "Player, DoorPair, Key and StreetLamp prefabs (and template materials) will be regenerated. " +
                     "Instances in your scenes update; scene overrides are kept.", "Rebuild", "Cancel"))
                 return;
             EnsureFolder(MatDir);
@@ -37,6 +37,7 @@ namespace Gaslighting.EditorTools
             var mats = CreateMaterials();
             SavePrefab(BuildPlayer(mats), "Player");
             SavePrefab(BuildDoorPair(mats), "DoorPair");
+            SavePrefab(BuildKey(mats), "Key");
             SavePrefab(BuildStreetLamp(mats), "StreetLamp");
             AssetDatabase.SaveAssets();
             Debug.Log("Gaslighting: prefabs rebuilt.");
@@ -60,6 +61,7 @@ namespace Gaslighting.EditorTools
             var mats = CreateMaterials();
             var playerPrefab = SavePrefab(BuildPlayer(mats), "Player");
             SavePrefab(BuildDoorPair(mats), "DoorPair");
+            SavePrefab(BuildKey(mats), "Key");
             var lampPrefab = SavePrefab(BuildStreetLamp(mats), "StreetLamp");
 
             SetupLighting();
@@ -83,7 +85,7 @@ namespace Gaslighting.EditorTools
 
         // ------------------------------------------------------------------ Materials
 
-        static Mats CreateMaterials()
+        internal static Mats CreateMaterials()
         {
             return new Mats
             {
@@ -97,6 +99,8 @@ namespace Gaslighting.EditorTools
                 bulb = Lit("LampBulb", new Color(0.9f, 0.85f, 0.75f), smoothness: 0.8f, emission: Color.white),
                 doorFrame = Lit("DoorFrame", new Color(0.25f, 0.18f, 0.12f), smoothness: 0.2f),
                 portal = Lit("DoorPortal", new Color(0.02f, 0.02f, 0.03f), emission: new Color(0.12f, 0.18f, 0.45f) * 1.5f),
+                doorLeaf = Lit("DoorLeaf", new Color(0.18f, 0.12f, 0.08f), smoothness: 0.25f),
+                brass = Lit("Brass", new Color(0.8f, 0.6f, 0.25f), smoothness: 0.75f, metallic: 0.9f, emission: new Color(0.35f, 0.25f, 0.08f)),
                 fog = FogMaterial(),
                 sprite = SpriteMaterial()
             };
@@ -290,7 +294,10 @@ namespace Gaslighting.EditorTools
             return root;
         }
 
-        /// <summary>One door: frame visual, trigger, arrival point and a <see cref="Door"/> component.</summary>
+        /// <summary>
+        /// One door: frame, a dark doorway behind, a wooden leaf on a hinge (with handle and a padlock that shows only
+        /// while locked), trigger, arrival point and a <see cref="Door"/> component.
+        /// </summary>
         static GameObject BuildDoor(Mats m, string name)
         {
             var root = new GameObject(name);
@@ -304,7 +311,6 @@ namespace Gaslighting.EditorTools
             Prim(PrimitiveType.Cube, "PostLeft", visual, new Vector3(-0.9f, 1.3f, 0f), new Vector3(0.25f, 2.6f, 0.35f), m.doorFrame, keepCollider: true);
             Prim(PrimitiveType.Cube, "PostRight", visual, new Vector3(0.9f, 1.3f, 0f), new Vector3(0.25f, 2.6f, 0.35f), m.doorFrame, keepCollider: true);
             Prim(PrimitiveType.Cube, "Lintel", visual, new Vector3(0f, 2.7f, 0f), new Vector3(2.05f, 0.25f, 0.35f), m.doorFrame, keepCollider: true);
-            Prim(PrimitiveType.Cube, "Panel", visual, new Vector3(0f, 1.2f, -0.05f), new Vector3(1.55f, 2.4f, 0.05f), m.portal);
 
             var arrival = new GameObject("ArrivalPoint").transform;
             arrival.SetParent(root.transform, false);
@@ -312,6 +318,108 @@ namespace Gaslighting.EditorTools
 
             var door = root.AddComponent<Door>();
             door.arrivalPoint = arrival;
+            AddDoorLeaf(visual, door, m);
+            return root;
+        }
+
+        /// <summary>Adds the dark doorway, the hinged leaf (handle, hinges) and the padlock under a door's Visual.</summary>
+        internal static void AddDoorLeaf(Transform visual, DoorBase door, Mats m)
+        {
+            // What you see through the open door.
+            Prim(PrimitiveType.Cube, "Doorway", visual, new Vector3(0f, 1.2f, -0.13f), new Vector3(1.55f, 2.4f, 0.04f), m.portal);
+
+            // Leaf on a hinge at the left post; swings outward (towards the arrival side).
+            var hinge = new GameObject("Hinge").transform;
+            hinge.SetParent(visual, false);
+            hinge.localPosition = new Vector3(-0.775f, 0f, -0.03f);
+            Prim(PrimitiveType.Cube, "Leaf", hinge, new Vector3(0.775f, 1.2f, 0f), new Vector3(1.53f, 2.38f, 0.08f), m.doorLeaf);
+            Prim(PrimitiveType.Cube, "Handle", hinge, new Vector3(1.35f, 1.1f, 0.07f), new Vector3(0.08f, 0.08f, 0.08f), m.brass);
+            Prim(PrimitiveType.Cube, "HingeTop", hinge, new Vector3(0.05f, 2.0f, 0.05f), new Vector3(0.14f, 0.1f, 0.04f), m.metal);
+            Prim(PrimitiveType.Cube, "HingeBottom", hinge, new Vector3(0.05f, 0.4f, 0.05f), new Vector3(0.14f, 0.1f, 0.04f), m.metal);
+
+            var padlock = new GameObject("Padlock").transform;
+            padlock.SetParent(hinge, false);
+            padlock.localPosition = new Vector3(1.35f, 0.88f, 0.09f);
+            Prim(PrimitiveType.Cube, "Body", padlock, Vector3.zero, new Vector3(0.17f, 0.15f, 0.07f), m.brass);
+            Prim(PrimitiveType.Cube, "ShackleL", padlock, new Vector3(-0.055f, 0.11f, 0f), new Vector3(0.03f, 0.08f, 0.03f), m.metal);
+            Prim(PrimitiveType.Cube, "ShackleR", padlock, new Vector3(0.055f, 0.11f, 0f), new Vector3(0.03f, 0.08f, 0.03f), m.metal);
+            Prim(PrimitiveType.Cube, "ShackleTop", padlock, new Vector3(0f, 0.15f, 0f), new Vector3(0.14f, 0.03f, 0.03f), m.metal);
+            padlock.gameObject.SetActive(false);
+
+            door.hinge = hinge;
+            door.lockVisual = padlock.gameObject;
+        }
+
+        /// <summary>
+        /// Upgrades DoorPair.prefab in place (keeps object ids, so door positions/names set in scenes survive):
+        /// replaces the old flat panel with the hinged leaf + padlock.
+        /// </summary>
+        internal static bool UpgradeDoorPairPrefab()
+        {
+            var path = $"{PrefabDir}/DoorPair.prefab";
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (!asset) return false;
+            bool needed = false;
+            foreach (var d in asset.GetComponentsInChildren<DoorBase>(true)) needed |= !d.hinge;
+            if (!needed) return false;
+
+            var m = CreateMaterials();
+            var root = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                foreach (var d in root.GetComponentsInChildren<DoorBase>(true))
+                {
+                    if (d.hinge) continue;
+                    var visual = d.transform.Find("Visual");
+                    if (!visual)
+                    {
+                        visual = new GameObject("Visual").transform;
+                        visual.SetParent(d.transform, false);
+                    }
+                    var panel = visual.Find("Panel");
+                    if (panel) Object.DestroyImmediate(panel.gameObject);
+                    AddDoorLeaf(visual, d, m);
+                }
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                Debug.Log("Gaslighting: DoorPair prefab upgraded with a hinged door leaf and padlock.");
+                return true;
+            }
+            finally
+            {
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
+        /// <summary>Creates Assets/Gaslighting/Prefabs/Key.prefab if it doesn't exist yet.</summary>
+        internal static GameObject EnsureKeyPrefab()
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/Key.prefab");
+            return existing ? existing : SavePrefab(BuildKey(CreateMaterials()), "Key");
+        }
+
+        /// <summary>A small brass key (pickup). keyId "rusty_key" by default.</summary>
+        static GameObject BuildKey(Mats m)
+        {
+            var root = new GameObject("Key");
+            var col = root.AddComponent<SphereCollider>();
+            col.isTrigger = true;
+            col.radius = 0.9f;
+            col.center = Vector3.up * 0.4f;
+
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+            visual.localPosition = new Vector3(0f, 0.35f, 0f);
+            visual.localScale = Vector3.one * 1.3f;
+            var bow = Prim(PrimitiveType.Cylinder, "Bow", visual, new Vector3(-0.12f, 0f, 0f), new Vector3(0.2f, 0.02f, 0.2f), m.brass);
+            bow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            Prim(PrimitiveType.Cube, "Shaft", visual, new Vector3(0.12f, 0f, 0f), new Vector3(0.3f, 0.045f, 0.035f), m.brass);
+            Prim(PrimitiveType.Cube, "ToothA", visual, new Vector3(0.24f, -0.045f, 0f), new Vector3(0.04f, 0.07f, 0.035f), m.brass);
+            Prim(PrimitiveType.Cube, "ToothB", visual, new Vector3(0.17f, -0.035f, 0f), new Vector3(0.035f, 0.05f, 0.035f), m.brass);
+            foreach (var r in visual.GetComponentsInChildren<Renderer>())
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            var pickup = root.AddComponent<KeyPickup>();
+            pickup.visual = visual;
             return root;
         }
 

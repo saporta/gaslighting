@@ -8,7 +8,7 @@ namespace Gaslighting.EditorTools
     /// Tools > Gaslighting > Build City Levels Scene
     /// A small city block on two height levels:
     ///  - the street (ground level) runs left-right in front of a raised terrace (4 m up);
-    ///  - Door 1 is on a building at the right end of the street;
+    ///  - Door 1 is on a building at the right end of the street. It is locked: pick up the key on the street first;
     ///  - Door 2 is on the terrace, top-left, and is visible on screen from the start.
     /// Invisible WalkableSurfaces mark the only paths the character can walk on, on each level.
     /// </summary>
@@ -36,7 +36,8 @@ namespace Gaslighting.EditorTools
                                SavePrefab(BuildPlayer(m), "Player");
             var lampPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/StreetLamp.prefab") ??
                              SavePrefab(BuildStreetLamp(m), "StreetLamp");
-            var doorPairPrefab = SavePrefab(BuildDoorPair(m), "DoorPair"); // refresh (deeper trigger)
+            UpgradeDoorPairPrefab();                 // in place, so DoorPairs in other scenes keep their overrides
+            var doorPairPrefab = EnsureDoorPairPrefab();
 
             SetupLighting();
             // Very dark, but not pitch black: shapes stay faintly readable in the fog.
@@ -92,6 +93,9 @@ namespace Gaslighting.EditorTools
             door2.SetPositionAndRotation(new Vector3(-20f, TerraceHeight, 13.6f), Quaternion.Euler(0f, 180f, 0f));
             pairGo.GetComponent<DoorPair>().AutoLink();
 
+            // Door 1 is locked; the key lies on the street next to a crate, found with the character's light.
+            LockDoorWithKey(door1.GetComponent<DoorBase>(), city, new Vector3(-10.5f, 0f, 2.3f));
+
             // ---------------------------------------------------------- Walkable paths (invisible)
             var walk = new GameObject("WalkableSurfaces").transform;
             walk.SetParent(city);
@@ -123,6 +127,66 @@ namespace Gaslighting.EditorTools
             AssetDatabase.SaveAssets();
             Selection.activeGameObject = player;
             Debug.Log("Gaslighting: city levels scene built at " + CityScenePath);
+        }
+
+        const string CityKeyId = "rusty_key";
+
+        /// <summary>Locks the door with the rusty key and places that key in the world.</summary>
+        static GameObject LockDoorWithKey(DoorBase door, Transform parent, Vector3 keyPosition)
+        {
+            Undo.RecordObject(door, "Lock door");
+            door.locked = true;
+            door.requiredKeyId = CityKeyId;
+            door.lockedText = "Locked. There must be a key somewhere...";
+            if (door.lockVisual)
+            {
+                Undo.RecordObject(door.lockVisual, "Lock door");
+                door.lockVisual.SetActive(true);
+            }
+            PrefabUtility.RecordPrefabInstancePropertyModifications(door);
+
+            var key = (GameObject)PrefabUtility.InstantiatePrefab(EnsureKeyPrefab(), parent);
+            Undo.RegisterCreatedObjectUndo(key, "Place key");
+            key.name = "Key (rusty_key)";
+            key.transform.position = keyPosition;
+            var pickup = key.GetComponent<KeyPickup>();
+            pickup.keyId = CityKeyId;
+            pickup.displayName = "Rusty Key";
+            PrefabUtility.RecordPrefabInstancePropertyModifications(pickup);
+            return key;
+        }
+
+        /// <summary>
+        /// Adds the lock + key to an already-built (and possibly hand-edited) city scene without rebuilding it:
+        /// locks "Door 1 (street)" and drops the key next to Crate_A (or near the player start).
+        /// </summary>
+        [MenuItem("Tools/Gaslighting/Lock Door 1 And Place Key (open scene)")]
+        static void LockDoorInOpenScene()
+        {
+            UpgradeDoorPairPrefab();
+
+            DoorBase door = null;
+            foreach (var d in Object.FindObjectsByType<DoorBase>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (d.name.StartsWith("Door 1")) door = d;
+            if (!door)
+            {
+                EditorUtility.DisplayDialog("Lock door", "No door named \"Door 1 ...\" in the open scene.", "OK");
+                return;
+            }
+            foreach (var k in Object.FindObjectsByType<KeyPickup>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (k.keyId == CityKeyId) Undo.DestroyObjectImmediate(k.gameObject);
+
+            var crate = GameObject.Find("Crate_A");
+            var player = Object.FindFirstObjectByType<IsometricPlayerController>();
+            Vector3 pos = crate ? new Vector3(crate.transform.position.x + 1.5f, 0f, crate.transform.position.z - 0.3f)
+                : player ? player.transform.position + new Vector3(4f, 0f, 0f) : Vector3.zero;
+            var parent = GameObject.Find("City");
+            var key = LockDoorWithKey(door, parent ? parent.transform : null, pos);
+
+            EditorSceneManager.MarkSceneDirty(door.gameObject.scene);
+            EditorSceneManager.SaveScene(door.gameObject.scene);
+            Selection.activeGameObject = key;
+            Debug.Log($"Gaslighting: '{door.name}' locked (key id '{CityKeyId}'), key placed at {pos}. Scene saved.");
         }
     }
 }

@@ -7,8 +7,13 @@ namespace Gaslighting
     /// Base class for every door. A door sends the player to its <see cref="linkedDoor"/> and places them at that
     /// door's arrival point. Needs a trigger collider on the same GameObject (added automatically).
     ///
-    /// Derive from it to make special doors (locked doors, doors that need an item, one-way doors, doors that play
-    /// a sound...). Override <see cref="CanEnter"/>, <see cref="OnDepart"/> and <see cref="OnArrive"/>.
+    /// Locking: tick <see cref="locked"/> and set <see cref="requiredKeyId"/>. The door refuses the player until they
+    /// carry that key (see <see cref="KeyPickup"/> / <see cref="KeyInventory"/>), then unlocks, swings open on its
+    /// hinge and lets them through. Leave <see cref="requiredKeyId"/> empty for a door that only opens from code
+    /// (<see cref="Unlock"/>).
+    ///
+    /// Derive from it to make special doors (doors that play a sound, one-way doors, ...). Override
+    /// <see cref="CanEnter"/>, <see cref="OnDepart"/>, <see cref="OnArrive"/>, <see cref="OnRefused"/>, <see cref="OnUnlocked"/>.
     /// Use <see cref="DoorPair"/> to keep two linked doors under one parent.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
@@ -25,6 +30,28 @@ namespace Gaslighting
         public bool requireInteract = false;
         public string promptText = "[E] Enter";
 
+        [Header("Lock")]
+        [Tooltip("Locked doors refuse the player until they have the required key.")]
+        public bool locked = false;
+        [Tooltip("Id of the key that opens this door (matches KeyPickup.keyId). Empty = can only be unlocked from code.")]
+        public string requiredKeyId = "";
+        [Tooltip("Remove the key from the inventory when it is used on this door.")]
+        public bool consumeKey = true;
+        [Tooltip("Also unlock the linked door when this one is unlocked.")]
+        public bool unlockLinkedDoor = true;
+        public string lockedText = "Locked.";
+        [Tooltip("Optional object shown only while locked (a padlock, a chain, ...).")]
+        public GameObject lockVisual;
+
+        [Header("Hinge (optional)")]
+        [Tooltip("The door leaf rotates around this transform's Y axis when it opens. Leave empty for no animation.")]
+        public Transform hinge;
+        [Tooltip("Degrees the leaf swings open. Negative swings the other way.")]
+        public float openAngle = -100f;
+        public float openTime = 0.45f;
+        [Tooltip("Seconds the door stays open after the player went through before it swings shut.")]
+        public float closeDelay = 1.2f;
+
         [Header("Transition")]
         public float fadeOutTime = 0.2f;
         public float fadeInTime = 0.3f;
@@ -37,6 +64,13 @@ namespace Gaslighting
         protected bool Travelling { get; private set; }
 
         public Transform ArrivalPoint => arrivalPoint ? arrivalPoint : transform;
+        public bool IsLocked => locked;
+
+        Quaternion _hingeClosed;
+        float _openAmount;          // 0 = closed, 1 = fully open
+        Coroutine _hingeRoutine;
+        string _message;
+        float _messageUntil;
 
         /// <summary>Link two doors to each other.</summary>
         public static void Link(DoorBase a, DoorBase b)
@@ -46,10 +80,40 @@ namespace Gaslighting
             b.linkedDoor = a;
         }
 
+        // ---------- Locking ----------
+
+        /// <summary>Lock or unlock the door (also usable from UnityEvents / other scripts).</summary>
+        public void SetLocked(bool value)
+        {
+            if (locked == value) return;
+            locked = value;
+            if (lockVisual) lockVisual.SetActive(locked);
+            if (!locked) OnUnlocked();
+        }
+
+        public void Lock() => SetLocked(true);
+
+        public void Unlock()
+        {
+            SetLocked(false);
+            if (unlockLinkedDoor && linkedDoor && linkedDoor.locked) linkedDoor.SetLocked(false);
+        }
+
+        /// <summary>True if the player could open this door right now (unlocked, or holding the key).</summary>
+        public bool PlayerHasKey => !string.IsNullOrEmpty(requiredKeyId) && KeyInventory.Has(requiredKeyId);
+
+        /// <summary>Show a short message above the door (e.g. "Locked.").</summary>
+        public void ShowMessage(string text, float seconds = 1.6f)
+        {
+            _message = text;
+            _messageUntil = Time.time + seconds;
+        }
+
         // ---------- Overridable hooks ----------
 
-        /// <summary>Return false to refuse travel (locked, needs a key, ...).</summary>
-        protected virtual bool CanEnter(IsometricPlayerController player) => linkedDoor && linkedDoor.isActiveAndEnabled;
+        /// <summary>Return false to refuse travel. The base version handles the lock.</summary>
+        protected virtual bool CanEnter(IsometricPlayerController player) =>
+            linkedDoor && linkedDoor.isActiveAndEnabled && (!locked || PlayerHasKey);
 
         /// <summary>Called on this door just before the screen fades out.</summary>
         protected virtual void OnDepart(IsometricPlayerController player) { }
@@ -58,7 +122,15 @@ namespace Gaslighting
         protected virtual void OnArrive(IsometricPlayerController player) { }
 
         /// <summary>Called when the player tries to enter but <see cref="CanEnter"/> said no.</summary>
-        protected virtual void OnRefused(IsometricPlayerController player) { }
+        protected virtual void OnRefused(IsometricPlayerController player)
+        {
+            if (!locked) return;
+            ShowMessage(lockedText);
+            Rattle();
+        }
+
+        /// <summary>Called when the door gets unlocked.</summary>
+        protected virtual void OnUnlocked() { }
 
         // ---------- Unity ----------
 
@@ -70,7 +142,12 @@ namespace Gaslighting
             box.size = new Vector3(1.5f, 2.4f, 1.0f);
         }
 
-        protected virtual void Awake() => GetComponent<BoxCollider>().isTrigger = true;
+        protected virtual void Awake()
+        {
+            GetComponent<BoxCollider>().isTrigger = true;
+            if (hinge) _hingeClosed = hinge.localRotation;
+            if (lockVisual) lockVisual.SetActive(locked);
+        }
 
         protected virtual void OnTriggerEnter(Collider other)
         {
@@ -107,8 +184,20 @@ namespace Gaslighting
         {
             Travelling = true;
             s_LastTravelTime = Time.time;
-            s_Fader = this;
             player.InputEnabled = false;
+
+            // Use the key, then swing the door open before going through.
+            if (locked)
+            {
+                string keyName = KeyInventory.DisplayName(requiredKeyId);
+                if (consumeKey) KeyInventory.Remove(requiredKeyId);
+                Unlock();
+                ShowMessage($"Unlocked with the {keyName}.", 1.2f);
+                yield return new WaitForSeconds(0.35f);
+            }
+            if (hinge) yield return SwingTo(1f, openTime);
+
+            s_Fader = this;
             OnDepart(player);
 
             for (float t = 0; t < fadeOutTime; t += Time.deltaTime)
@@ -126,6 +215,7 @@ namespace Gaslighting
             var cam = FindFirstObjectByType<IsometricCameraFollow>();
             if (cam) cam.SnapToTarget();
             dest.OnArrive(player);
+            dest.ShowOpenThenClose();   // the door you come out of is seen swinging shut behind you
 
             yield return null;
 
@@ -139,7 +229,76 @@ namespace Gaslighting
             player.InputEnabled = true;
             s_LastTravelTime = Time.time;
             Travelling = false;
+
+            if (hinge)
+            {
+                yield return new WaitForSeconds(closeDelay);
+                yield return SwingTo(0f, openTime * 1.4f);
+            }
         }
+
+        // ---------- Hinge animation ----------
+
+        void ShowOpenThenClose()
+        {
+            if (!hinge) return;
+            _openAmount = 1f;
+            ApplyHinge();
+            RunHinge(CloseAfter(closeDelay));
+        }
+
+        IEnumerator CloseAfter(float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            yield return SwingTo(0f, openTime * 1.4f);
+        }
+
+        void Rattle()
+        {
+            if (hinge) RunHinge(RattleRoutine());
+        }
+
+        void RunHinge(IEnumerator routine)
+        {
+            if (_hingeRoutine != null) StopCoroutine(_hingeRoutine);
+            _hingeRoutine = StartCoroutine(routine);
+        }
+
+        IEnumerator RattleRoutine()
+        {
+            // A locked door jiggles a couple of degrees against its lock.
+            const float duration = 0.35f;
+            for (float t = 0; t < duration; t += Time.deltaTime)
+            {
+                float a = Mathf.Sin(t * 70f) * (1f - t / duration) * 3f;
+                hinge.localRotation = _hingeClosed * Quaternion.Euler(0f, a * Mathf.Sign(openAngle), 0f);
+                yield return null;
+            }
+            ApplyHinge();
+        }
+
+        IEnumerator SwingTo(float target, float duration)
+        {
+            float start = _openAmount;
+            for (float t = 0; t < duration; t += Time.deltaTime)
+            {
+                float k = t / duration;
+                // Opening: a heavy door that starts slow and swings; closing: eases in and lands with a small bounce.
+                k = target > start ? k * k * (3f - 2f * k) : 1f - Mathf.Pow(1f - k, 3f);
+                _openAmount = Mathf.Lerp(start, target, k);
+                ApplyHinge();
+                yield return null;
+            }
+            _openAmount = target;
+            ApplyHinge();
+        }
+
+        void ApplyHinge()
+        {
+            if (hinge) hinge.localRotation = _hingeClosed * Quaternion.Euler(0f, openAngle * _openAmount, 0f);
+        }
+
+        // ---------- UI ----------
 
         protected virtual void OnGUI()
         {
@@ -151,7 +310,9 @@ namespace Gaslighting
                 GUI.color = prev;
             }
 
-            if (requireInteract && PlayerInside && !Travelling && linkedDoor)
+            if (Time.time < _messageUntil)
+                InteractionPrompt.Draw(transform.position + Vector3.up * 3.1f, _message);
+            else if (requireInteract && PlayerInside && !Travelling && linkedDoor)
                 InteractionPrompt.Draw(transform.position + Vector3.up * 2.8f, promptText);
         }
 
@@ -163,7 +324,7 @@ namespace Gaslighting
         protected virtual void OnDrawGizmos()
         {
             Transform p = ArrivalPoint;
-            Gizmos.color = Color.cyan;
+            Gizmos.color = locked ? new Color(1f, 0.45f, 0.2f) : Color.cyan;
             Gizmos.DrawWireSphere(p.position + Vector3.up * 0.1f, 0.25f);
             Gizmos.DrawRay(p.position + Vector3.up * 0.1f, p.forward * 0.8f);
             if (linkedDoor)
