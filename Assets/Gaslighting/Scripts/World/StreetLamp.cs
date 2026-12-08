@@ -23,7 +23,7 @@ namespace Gaslighting
 
         [Header("Light (radius Y)")]
         [Tooltip("Radius of the lit area on the ground and of the fog it clears.")]
-        [Min(0.1f)] public float lightRadius = 30f;
+        [Min(0.1f)] public float lightRadius = 200f;
         [Tooltip("Brightness of the lit circle on the ground (roughly even across the whole circle).")]
         public float intensity = 10f;
         public Color lightColor = new(1f, 0.72f, 0.42f);
@@ -31,7 +31,7 @@ namespace Gaslighting
         [Range(0f, 0.5f)] public float edgeSoftness = 0.06f;
         [Tooltip("Light height as a multiple of the radius. Higher = flatter, more even disc; lower = lights walls more.")]
         [Range(0.3f, 3f)] public float lightHeightFactor = 1.2f;
-        [Range(0.5f, 1.5f)] public float fogClearMultiplier = 1f;
+        [Range(0.5f, 1.5f)] public float fogClearMultiplier = 2f;
 
         [Header("Bulb")]
         public Color bulbEmissionColor = new(1f, 0.7f, 0.4f);

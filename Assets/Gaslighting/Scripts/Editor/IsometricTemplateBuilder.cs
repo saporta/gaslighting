@@ -10,9 +10,9 @@ namespace Gaslighting.EditorTools
 {
     /// <summary>
     /// Tools > Gaslighting > Build Isometric Template Scene
-    /// Creates materials, prefabs (Player, Doorway, StreetLamp) and a dark, foggy demo scene.
+    /// Creates materials, prefabs (Player, DoorPair, StreetLamp) and a dark, foggy demo scene.
     /// </summary>
-    public static class IsometricTemplateBuilder
+    public static partial class IsometricTemplateBuilder
     {
         const string Root = "Assets/Gaslighting";
         const string MatDir = Root + "/Materials";
@@ -29,14 +29,14 @@ namespace Gaslighting.EditorTools
         public static void RebuildPrefabsOnly()
         {
             if (!EditorUtility.DisplayDialog("Rebuild prefabs?",
-                    "Player, Doorway and StreetLamp prefabs (and template materials) will be regenerated. " +
+                    "Player, DoorPair and StreetLamp prefabs (and template materials) will be regenerated. " +
                     "Instances in your scenes update; scene overrides are kept.", "Rebuild", "Cancel"))
                 return;
             EnsureFolder(MatDir);
             EnsureFolder(PrefabDir);
             var mats = CreateMaterials();
             SavePrefab(BuildPlayer(mats), "Player");
-            SavePrefab(BuildDoorway(mats), "Doorway");
+            SavePrefab(BuildDoorPair(mats), "DoorPair");
             SavePrefab(BuildStreetLamp(mats), "StreetLamp");
             AssetDatabase.SaveAssets();
             Debug.Log("Gaslighting: prefabs rebuilt.");
@@ -59,11 +59,11 @@ namespace Gaslighting.EditorTools
 
             var mats = CreateMaterials();
             var playerPrefab = SavePrefab(BuildPlayer(mats), "Player");
-            var doorPrefab = SavePrefab(BuildDoorway(mats), "Doorway");
+            SavePrefab(BuildDoorPair(mats), "DoorPair");
             var lampPrefab = SavePrefab(BuildStreetLamp(mats), "StreetLamp");
 
             SetupLighting();
-            BuildEnvironment(mats, doorPrefab, lampPrefab, out var spawn);
+            BuildEnvironment(mats, lampPrefab, out var spawn);
 
             var player = (GameObject)PrefabUtility.InstantiatePrefab(playerPrefab);
             player.transform.position = spawn;
@@ -290,37 +290,88 @@ namespace Gaslighting.EditorTools
             return root;
         }
 
-        static GameObject BuildDoorway(Mats m)
+        /// <summary>One door: frame visual, trigger, arrival point and a <see cref="Door"/> component.</summary>
+        static GameObject BuildDoor(Mats m, string name)
         {
-            var root = new GameObject("Doorway");
+            var root = new GameObject(name);
             var box = root.AddComponent<BoxCollider>();
             box.isTrigger = true;
-            box.center = new Vector3(0f, 1.2f, 0.2f);
-            box.size = new Vector3(1.5f, 2.4f, 0.8f);
+            box.center = new Vector3(0f, 1.2f, 0.5f);
+            box.size = new Vector3(1.5f, 2.4f, 1.0f);
 
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
             Prim(PrimitiveType.Cube, "PostLeft", visual, new Vector3(-0.9f, 1.3f, 0f), new Vector3(0.25f, 2.6f, 0.35f), m.doorFrame, keepCollider: true);
             Prim(PrimitiveType.Cube, "PostRight", visual, new Vector3(0.9f, 1.3f, 0f), new Vector3(0.25f, 2.6f, 0.35f), m.doorFrame, keepCollider: true);
             Prim(PrimitiveType.Cube, "Lintel", visual, new Vector3(0f, 2.7f, 0f), new Vector3(2.05f, 0.25f, 0.35f), m.doorFrame, keepCollider: true);
-            Prim(PrimitiveType.Cube, "Portal", visual, new Vector3(0f, 1.2f, -0.05f), new Vector3(1.55f, 2.4f, 0.05f), m.portal);
+            Prim(PrimitiveType.Cube, "Panel", visual, new Vector3(0f, 1.2f, -0.05f), new Vector3(1.55f, 2.4f, 0.05f), m.portal);
 
-            var glow = new GameObject("PortalGlow");
-            glow.transform.SetParent(root.transform, false);
-            glow.transform.localPosition = new Vector3(0f, 1.4f, 0.6f);
-            var l = glow.AddComponent<Light>();
-            l.type = LightType.Point;
-            l.color = new Color(0.4f, 0.55f, 1f);
-            l.intensity = 0.8f;
-            l.range = 2.5f;
+            var arrival = new GameObject("ArrivalPoint").transform;
+            arrival.SetParent(root.transform, false);
+            arrival.localPosition = new Vector3(0f, 0.05f, 1.6f);
 
-            var exit = new GameObject("ExitPoint").transform;
-            exit.SetParent(root.transform, false);
-            exit.localPosition = new Vector3(0f, 0.05f, 1.6f);
-
-            var door = root.AddComponent<Doorway>();
-            door.exitPoint = exit;
+            var door = root.AddComponent<Door>();
+            door.arrivalPoint = arrival;
             return root;
+        }
+
+        /// <summary>Parent "DoorPair" with two linked doors (Door A / Door B) that you move independently.</summary>
+        static GameObject BuildDoorPair(Mats m)
+        {
+            var root = new GameObject("DoorPair");
+            var a = BuildDoor(m, "Door A");
+            var b = BuildDoor(m, "Door B");
+            a.transform.SetParent(root.transform, false);
+            b.transform.SetParent(root.transform, false);
+            a.transform.localPosition = new Vector3(-2f, 0f, 0f);
+            b.transform.localPosition = new Vector3(2f, 0f, 0f);
+            var pair = root.AddComponent<DoorPair>();
+            pair.doorA = a.GetComponent<DoorBase>();
+            pair.doorB = b.GetComponent<DoorBase>();
+            DoorBase.Link(pair.doorA, pair.doorB);
+            return root;
+        }
+
+        /// <summary>Creates Assets/Gaslighting/Prefabs/DoorPair.prefab if it doesn't exist yet.</summary>
+        internal static GameObject EnsureDoorPairPrefab()
+        {
+            var path = $"{PrefabDir}/DoorPair.prefab";
+            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (existing) return existing;
+            EnsureFolder(MatDir);
+            EnsureFolder(PrefabDir);
+            return SavePrefab(BuildDoorPair(CreateMaterials()), "DoorPair");
+        }
+
+        [MenuItem("GameObject/Gaslighting/Door Pair", false, 10)]
+        static void CreateDoorPairInScene(MenuCommand cmd)
+        {
+            var prefab = EnsureDoorPairPrefab();
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+            GameObjectUtility.SetParentAndAlign(go, cmd.context as GameObject);
+            PlaceInFrontOfSceneView(go.transform, cmd.context as GameObject);
+            Undo.RegisterCreatedObjectUndo(go, "Create Door Pair");
+            Selection.activeGameObject = go;
+        }
+
+        [MenuItem("GameObject/Gaslighting/Walkable Surface", false, 11)]
+        static void CreateWalkableSurfaceInScene(MenuCommand cmd)
+        {
+            var go = new GameObject("WalkableSurface");
+            go.AddComponent<WalkableSurface>();
+            GameObjectUtility.SetParentAndAlign(go, cmd.context as GameObject);
+            PlaceInFrontOfSceneView(go.transform, cmd.context as GameObject);
+            Undo.RegisterCreatedObjectUndo(go, "Create Walkable Surface");
+            Selection.activeGameObject = go;
+        }
+
+        static void PlaceInFrontOfSceneView(Transform t, GameObject parent)
+        {
+            if (parent) return; // SetParentAndAlign already placed it
+            var view = SceneView.lastActiveSceneView;
+            if (!view) return;
+            Vector3 p = view.pivot;
+            t.position = new Vector3(p.x, 0f, p.z);
         }
 
         static GameObject BuildStreetLamp(Mats m)
@@ -383,7 +434,7 @@ namespace Gaslighting.EditorTools
             l.shadows = LightShadows.None;
         }
 
-        static void BuildEnvironment(Mats m, GameObject doorPrefab, GameObject lampPrefab, out Vector3 spawn)
+        static void BuildEnvironment(Mats m, GameObject lampPrefab, out Vector3 spawn)
         {
             var env = new GameObject("Environment").transform;
 
@@ -435,17 +486,11 @@ namespace Gaslighting.EditorTools
             Lamp(lampPrefab, lamps, new Vector3(8f, 0f, -3.6f), 0f, true);
             Lamp(lampPrefab, lamps, new Vector3(22f, 0f, -22f), 0f, false); // inside the house
 
-            // Doorways.
-            var doors = new GameObject("Doorways").transform;
-            doors.SetParent(env);
-            // Pair 1: street facade of Building_B <-> inside the house.
-            var streetDoor = Door(doorPrefab, doors, "Door_Street", new Vector3(-10f, 0f, 5.8f), 180f);
-            var houseDoor = Door(doorPrefab, doors, "Door_House", new Vector3(26f, 0f, hc.z + hd / 2 - 0.4f), 180f);
-            Link(streetDoor, houseDoor);
-            // Pair 2: west alley <-> east alley.
-            var westDoor = Door(doorPrefab, doors, "Door_WestAlley", new Vector3(-36f, 0f, -12f), 90f);
-            var eastDoor = Door(doorPrefab, doors, "Door_EastAlley", new Vector3(36f, 0f, 4f), -90f);
-            Link(westDoor, eastDoor);
+            // Walkable areas (invisible): the street, and the house interior (reach it by adding a DoorPair).
+            var walk = new GameObject("WalkableSurfaces").transform;
+            walk.SetParent(env);
+            Walkable(walk, "Walk_Street", new Vector3(0f, 0f, 0f), new Vector2(78f, 11.4f));
+            Walkable(walk, "Walk_HouseInterior", hc, new Vector2(hw - 0.8f, hd - 0.8f));
 
             spawn = new Vector3(-2f, 0.05f, -1f);
         }
@@ -459,20 +504,12 @@ namespace Gaslighting.EditorTools
             EditorUtility.SetDirty(lamp);
         }
 
-        static Doorway Door(GameObject prefab, Transform parent, string name, Vector3 pos, float yaw)
+        static void Walkable(Transform parent, string name, Vector3 center, Vector2 size)
         {
-            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
-            go.name = name;
-            go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
-            return go.GetComponent<Doorway>();
-        }
-
-        static void Link(Doorway a, Doorway b)
-        {
-            a.linkedDoorway = b;
-            b.linkedDoorway = a;
-            EditorUtility.SetDirty(a);
-            EditorUtility.SetDirty(b);
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.position = center;
+            go.AddComponent<WalkableSurface>().size = size;
         }
 
         static GameObject BuildCameraRig(Transform target)
@@ -522,7 +559,7 @@ namespace Gaslighting.EditorTools
             vignette.intensity.Override(0.4f);
             vignette.smoothness.Override(0.5f);
             var tonemap = profile.Add<Tonemapping>(true);
-            tonemap.mode.Override(TonemappingMode.ACES);
+            tonemap.mode.Override(TonemappingMode.Neutral);
 
             foreach (var c in profile.components)
             {

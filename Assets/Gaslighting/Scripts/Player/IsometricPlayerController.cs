@@ -14,6 +14,12 @@ namespace Gaslighting
         public float rotationSpeed = 720f;
         public float gravity = -25f;
 
+        [Header("Walkable Surfaces")]
+        [Tooltip("When the scene has WalkableSurface areas, keep the character inside them.")]
+        public bool restrictToWalkableSurfaces = true;
+        [Tooltip("How far from the edge of a walkable area the character's centre stops.")]
+        [Min(0f)] public float edgeMargin = 0.25f;
+
         [Tooltip("Movement is relative to this camera. Defaults to Camera.main.")]
         public Transform cameraTransform;
 
@@ -50,7 +56,8 @@ namespace Gaslighting
             if (_cc.isGrounded && _verticalVelocity < 0f) _verticalVelocity = -2f;
             _verticalVelocity += gravity * Time.deltaTime;
 
-            _cc.Move((move * moveSpeed + Vector3.up * _verticalVelocity) * Time.deltaTime);
+            Vector3 step = ConstrainToWalkable(move * moveSpeed * Time.deltaTime);
+            _cc.Move(step + Vector3.up * _verticalVelocity * Time.deltaTime);
 
             if (move.sqrMagnitude > 0.001f)
             {
@@ -59,7 +66,35 @@ namespace Gaslighting
             }
         }
 
-        /// <summary>Instantly move the character (used by doorways).</summary>
+        /// <summary>
+        /// Keeps the horizontal step on WalkableSurfaces. If the full step leaves them, tries sliding along the
+        /// world X and Z axes. If the character is already off every surface, movement isn't blocked so they can't get stuck.
+        /// </summary>
+        Vector3 ConstrainToWalkable(Vector3 step)
+        {
+            if (!restrictToWalkableSurfaces || !WalkableSurface.AnyActive || step.sqrMagnitude < 1e-8f) return step;
+
+            Vector3 pos = transform.position;
+            if (!WalkableSurface.IsWalkable(pos)) return step;
+
+            if (IsStepWalkable(pos, step)) return step;
+
+            Vector3 sx = new(step.x, 0f, 0f), sz = new(0f, 0f, step.z);
+            bool okX = IsStepWalkable(pos, sx), okZ = IsStepWalkable(pos, sz);
+            if (okX && okZ) return Mathf.Abs(step.x) >= Mathf.Abs(step.z) ? sx : sz;
+            if (okX) return sx;
+            if (okZ) return sz;
+            return Vector3.zero;
+        }
+
+        bool IsStepWalkable(Vector3 pos, Vector3 step)
+        {
+            if (step.sqrMagnitude < 1e-10f) return false;
+            Vector3 target = pos + step;
+            return WalkableSurface.IsWalkable(target + step.normalized * edgeMargin);
+        }
+
+        /// <summary>Instantly move the character (used by doors).</summary>
         public void Teleport(Vector3 position, Quaternion rotation)
         {
             _cc.enabled = false;

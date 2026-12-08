@@ -9,6 +9,8 @@ Shader "Gaslighting/NoirFilmCompositor"
         [Header(Black and White)]
         _Saturation ("Saturation (0 = B&W)", Range(0, 1)) = 0
         _Contrast ("Contrast", Range(0.5, 2)) = 1.25
+        _ContrastPivot ("Contrast Pivot (lower keeps darks visible)", Range(0.01, 0.5)) = 0.18
+        _BlackLift ("Black Lift (darkest value)", Range(0, 0.1)) = 0.025
         _Brightness ("Brightness", Range(-0.5, 0.5)) = 0
         _Gamma ("Gamma", Range(0.5, 2)) = 1
         _Tint ("Tint (white = pure B&W)", Color) = (1, 1, 1, 1)
@@ -42,6 +44,8 @@ Shader "Gaslighting/NoirFilmCompositor"
 
             float _Saturation;
             float _Contrast;
+            float _ContrastPivot;
+            float _BlackLift;
             float _Brightness;
             float _Gamma;
             float4 _Tint;
@@ -67,8 +71,11 @@ Shader "Gaslighting/NoirFilmCompositor"
 
                 // Black & white.
                 float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
-                lum = (lum - 0.5) * _Contrast + 0.5 + _Brightness;
+                // Contrast around a low pivot (scaled in ratio, not offset) so very dark areas stay very dark
+                // instead of being clipped to pure black.
+                lum = _ContrastPivot * pow(max(lum, 0.0) / _ContrastPivot, _Contrast) + _Brightness;
                 lum = pow(saturate(lum), _Gamma);
+                lum = _BlackLift + lum * (1.0 - _BlackLift);
 
                 // Film frame index: grain and flicker change at the film's frame rate, not every render frame.
                 float frame = floor(_Time.y * _GrainFps);

@@ -4,7 +4,7 @@ Shader "Gaslighting/FogLayer"
 {
     Properties
     {
-        _FogColor ("Fog Color", Color) = (0.07, 0.08, 0.1, 1)
+        _FogColor ("Fog Color", Color) = (0.09, 0.095, 0.11, 1)
         _NoiseScale ("Noise Scale", Float) = 0.12
         _Wind ("Wind (XY direction, Z speed)", Vector) = (1, 0.35, 0.35, 0)
         _NoiseContrast ("Noise Contrast", Range(0, 3)) = 1.4
@@ -40,10 +40,14 @@ Shader "Gaslighting/FogLayer"
             #pragma fragment frag
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
             TEXTURE2D(_GaslightFogMask);
             SAMPLER(sampler_GaslightFogMask);
             float4 _GaslightFogArea; // xy = world min (x,z), zw = 1 / world size
+            float _GaslightFogGroundY;    // world height of the base ground (fallback when nothing is behind the fog)
+            float _GaslightFogThickness;  // fog sits in a band this thick above whatever surface is behind it
+            float _GaslightFogGroundBias; // thicker near the surface, thinner at the top of the band
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _FogColor;
@@ -120,7 +124,38 @@ Shader "Gaslighting/FogLayer"
                 float n2 = Fbm(xz * _NoiseScale * 2.3 - drift * 1.7 + 3.1 + _LayerT * 2.7);
                 float noise = saturate(((n1 * 0.7 + n2 * 0.3) - 0.5) * _NoiseContrast + 0.5);
 
-                float2 uv = (xz - _GaslightFogArea.xy) * _GaslightFogArea.zw;
+                // Find the surface this fog fragment is drawn over (street, rooftop, upper level...) from the
+                // depth buffer. The fog lives in a band above THAT surface, and is cleared where that surface is
+                // lit, so it hugs every height level and lines up exactly with the light circles.
+                float2 screenUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                float rawDepth = SampleSceneDepth(screenUV);
+            #if UNITY_REVERSED_Z
+                bool hasSurface = rawDepth > 1e-5;
+            #else
+                bool hasSurface = rawDepth < 1.0 - 1e-5;
+            #endif
+                float3 surfaceWS;
+                if (hasSurface)
+                {
+                    surfaceWS = ComputeWorldSpacePosition(screenUV, rawDepth, UNITY_MATRIX_I_VP);
+                }
+                else
+                {
+                    // Nothing rendered behind: follow the view ray down to the base ground.
+                    float3 viewDir = unity_OrthoParams.w > 0.5
+                        ? -UNITY_MATRIX_V[2].xyz
+                        : normalize(i.positionWS - _WorldSpaceCameraPos);
+                    surfaceWS = i.positionWS;
+                    if (viewDir.y < -1e-3)
+                        surfaceWS += viewDir * ((_GaslightFogGroundY - i.positionWS.y) / viewDir.y);
+                }
+
+                float above = i.positionWS.y - surfaceWS.y;
+                float thickness = max(_GaslightFogThickness, 0.01);
+                float band = step(-0.1, above) * (1.0 - smoothstep(thickness * 0.75, thickness, above));
+                float bandWeight = lerp(1.0 + _GaslightFogGroundBias, 1.0 - _GaslightFogGroundBias, saturate(above / thickness));
+
+                float2 uv = (surfaceWS.xz - _GaslightFogArea.xy) * _GaslightFogArea.zw;
                 float clear = SAMPLE_TEXTURE2D(_GaslightFogMask, sampler_GaslightFogMask, uv).r;
                 if (any(uv < 0) || any(uv > 1)) clear = 0;
 
@@ -129,7 +164,7 @@ Shader "Gaslighting/FogLayer"
                 clear = saturate(clear + (noise - 0.5) * _ClearEdgeNoise * edge);
                 clear = smoothstep(0.0, 1.0, clear);
 
-                float alpha = _LayerAlpha * lerp(_MinOpacity, 1.0, noise) * (1.0 - clear);
+                float alpha = saturate(_LayerAlpha * bandWeight) * band * lerp(_MinOpacity, 1.0, noise) * (1.0 - clear);
                 float3 col = _FogColor.rgb * lerp(0.75, 1.25, noise);
 
                 return half4(col, alpha);

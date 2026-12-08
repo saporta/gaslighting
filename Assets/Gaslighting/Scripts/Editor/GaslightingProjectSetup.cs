@@ -31,6 +31,8 @@ namespace Gaslighting.EditorTools
 
             UpgradePlayerPrefab();
             FixFlatSurfacesInOpenScenes(silent: true);
+            RemoveOldDoorwaysFromOpenScenes();
+            IsometricTemplateBuilder.EnsureDoorPairPrefab();
 
             // Installed once automatically; if you remove the feature yourself it won't be re-added.
             if (!EditorPrefs.GetBool(NoirInstalledKey, false))
@@ -127,6 +129,41 @@ namespace Gaslighting.EditorTools
                 Debug.Log($"Gaslighting: replaced {fixedCount} thin road/floor box(es) with flat planes. Save the scene to keep it.");
             else if (!silent)
                 Debug.Log("Gaslighting: no thin road/floor boxes found in the open scenes.");
+        }
+
+        // ------------------------------------------------------------------ Old doorways
+
+        /// <summary>
+        /// Deletes the old "Doorways" group (and any leftover Door_* objects whose prefab/script is gone) from the
+        /// open scenes. The old Doorway script was replaced by DoorBase / Door / DoorPair.
+        /// </summary>
+        static void RemoveOldDoorwaysFromOpenScenes()
+        {
+            int removed = 0;
+            for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded) continue;
+                var doomed = new System.Collections.Generic.List<GameObject>();
+                foreach (var root in scene.GetRootGameObjects())
+                foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    var go = t.gameObject;
+                    bool oldGroup = go.name == "Doorways";
+                    bool oldDoor = go.name.StartsWith("Door_") &&
+                                   (PrefabUtility.IsPrefabAssetMissing(go) ||
+                                    GameObjectUtility.GetMonoBehavioursWithMissingScriptCount(go) > 0);
+                    if (oldGroup || oldDoor) doomed.Add(go);
+                }
+                foreach (var go in doomed)
+                {
+                    if (!go) continue; // already removed with its parent
+                    Undo.DestroyObjectImmediate(go);
+                    removed++;
+                }
+                if (doomed.Count > 0) UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+            }
+            if (removed > 0) Debug.Log($"Gaslighting: removed {removed} old doorway object(s). Save the scene to keep it.");
         }
 
         // ------------------------------------------------------------------ Noir compositor

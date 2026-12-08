@@ -29,11 +29,15 @@ namespace Gaslighting
 
         [Header("Fog Look")]
         public Material fogMaterial;
-        [Range(1, 16)] public int layerCount = 8;
+        [Tooltip("Fog slices. Spread them from Bottom Height to above your highest walkable level.")]
+        [Range(1, 32)] public int layerCount = 8;
         public float bottomHeight = 0.05f;
+        [Tooltip("Highest fog slice. Set it to (highest level's height + Fog Thickness).")]
         public float topHeight = 3.2f;
-        [Tooltip("Total opacity of all layers stacked together.")]
-        [Range(0f, 1f)] public float density = 0.93f;
+        [Tooltip("Fog sits in a band this thick above whatever surface is behind it, on every height level.")]
+        [Min(0.1f)] public float fogThickness = 3.2f;
+        [Tooltip("How opaque the fog is where nothing lights it. 1 = black-out, lower = dark but you can make out shapes.")]
+        [Range(0f, 1f)] public float density = 0.8f;
         [Tooltip("Lower layers are thicker than upper ones (ground hugging fog).")]
         [Range(0f, 1f)] public float groundBias = 0.4f;
 
@@ -48,6 +52,9 @@ namespace Gaslighting
 
         static readonly int ID_Mask = Shader.PropertyToID("_GaslightFogMask");
         static readonly int ID_Area = Shader.PropertyToID("_GaslightFogArea");
+        static readonly int ID_GroundY = Shader.PropertyToID("_GaslightFogGroundY");
+        static readonly int ID_Thickness = Shader.PropertyToID("_GaslightFogThickness");
+        static readonly int ID_GroundBias = Shader.PropertyToID("_GaslightFogGroundBias");
         static readonly int ID_MaskArea = Shader.PropertyToID("_Area");
         static readonly int ID_Revealers = Shader.PropertyToID("_Revealers");
         static readonly int ID_RevealerCount = Shader.PropertyToID("_RevealerCount");
@@ -80,6 +87,16 @@ namespace Gaslighting
             _mpb = new MaterialPropertyBlock();
             CreateMasks();
             BuildLayers();
+            RequestDepthTexture();
+        }
+
+        /// <summary>The fog reads the depth buffer to find the surface behind it; make sure the camera provides it.</summary>
+        static void RequestDepthTexture()
+        {
+            var cam = Camera.main;
+            if (!cam) return;
+            var data = cam.GetComponent<UnityEngine.Rendering.Universal.UniversalAdditionalCameraData>();
+            if (data) data.requiresDepthOption = UnityEngine.Rendering.Universal.CameraOverrideOption.On;
         }
 
         void OnDisable()
@@ -202,20 +219,26 @@ namespace Gaslighting
 
             Shader.SetGlobalTexture(ID_Mask, _read);
             Shader.SetGlobalVector(ID_Area, area);
+            Shader.SetGlobalFloat(ID_GroundY, c.y);
+            Shader.SetGlobalFloat(ID_Thickness, fogThickness);
+            Shader.SetGlobalFloat(ID_GroundBias, groundBias);
 
             UpdateLayerOpacity();
         }
 
         void UpdateLayerOpacity()
         {
-            // Per-layer opacity so the whole stack adds up to 'density'.
-            float perLayer = 1f - Mathf.Pow(1f - Mathf.Clamp(density, 0f, 0.999f), 1f / layerCount);
-            for (int i = 0; i < _layers.Length; i++)
+            // The shader only draws the slices inside the fog band above each surface, so split the opacity
+            // between the slices that fit in one band. (Height bias is applied in the shader.)
+            int n = _layers.Length;
+            float spacing = n > 1 ? Mathf.Max(0.01f, (topHeight - bottomHeight) / (n - 1)) : fogThickness;
+            float slicesInBand = Mathf.Clamp(fogThickness / spacing, 1f, n);
+            float perLayer = 1f - Mathf.Pow(1f - Mathf.Clamp(density, 0f, 0.999f), 1f / slicesInBand);
+            for (int i = 0; i < n; i++)
             {
-                float t = _layers.Length == 1 ? 0f : i / (float)(_layers.Length - 1);
-                float weight = Mathf.Lerp(1f + groundBias, 1f - groundBias, t);
+                float t = n == 1 ? 0f : i / (float)(n - 1);
                 _mpb.SetFloat(ID_LayerT, t);
-                _mpb.SetFloat(ID_LayerAlpha, Mathf.Clamp01(perLayer * weight));
+                _mpb.SetFloat(ID_LayerAlpha, perLayer);
                 _layers[i].SetPropertyBlock(_mpb);
             }
         }

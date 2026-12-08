@@ -151,7 +151,7 @@ Light:
   serializedVersion: 12
   m_Type: 0
   m_Color: {r: 1, g: 0.82, b: 0.6, a: 1}
-  m_Intensity: 144
+  m_Intensity: 360
   m_Range: 12.4964
   m_SpotAngle: 79.611145
   m_InnerSpotAngle: 74.83447
@@ -328,6 +328,8 @@ MonoBehaviour:
   moveSpeed: 4.5
   rotationSpeed: 720
   gravity: -25
+  restrictToWalkableSurfaces: 1
+  edgeMargin: 0.25
   cameraTransform: {fileID: 0}
 --- !u!114 &3626909496679052699
 MonoBehaviour:
