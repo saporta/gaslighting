@@ -49,6 +49,7 @@ Shader "Gaslighting/NoirFilmCompositor"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
             float _Saturation;
+            float _GaslightingSaturationBoost; // global, set by cutscenes (not a material property)
             float _Contrast;
             float _ContrastPivot;
             float _BlackLift;
@@ -161,7 +162,7 @@ Shader "Gaslighting/NoirFilmCompositor"
 
                 lum = saturate(lum);
                 float3 bw = lum * _Tint.rgb;
-                float3 result = lerp(bw, col * (lum / max(dot(col, float3(0.2126, 0.7152, 0.0722)), 1e-4)), _Saturation);
+                float3 result = lerp(bw, col * (lum / max(dot(col, float3(0.2126, 0.7152, 0.0722)), 1e-4)), saturate(_Saturation + _GaslightingSaturationBoost));
                 return float4(result, 1);
             }
             ENDHLSL

@@ -35,6 +35,10 @@ namespace Gaslighting
 
         Vector3 _velocity;
         float _targetSize;
+        bool _hasOverride;
+        Vector3 _overrideFocus;
+        float _overrideSmoothTime = -1f;
+        float _overrideSmoothUntil;
 
         Quaternion Rotation => Quaternion.Euler(pitch, yaw, 0f);
 
@@ -56,12 +60,41 @@ namespace Gaslighting
             }
             ApplyLens();
 
-            if (!target) return;
+            if (!target && !_hasOverride) return;
             transform.rotation = Rotation;
-            transform.position = Vector3.SmoothDamp(transform.position, DesiredPosition(), ref _velocity, followSmoothTime);
+            float smooth = Time.time < _overrideSmoothUntil ? _overrideSmoothTime : followSmoothTime;
+            transform.position = Vector3.SmoothDamp(transform.position, DesiredPosition(), ref _velocity, smooth);
         }
 
-        Vector3 DesiredPosition() => target.position + targetOffset - Rotation * Vector3.forward * distance;
+        /// <summary>The point the camera is looking at right now (player, or the cutscene focus).</summary>
+        public Vector3 CurrentFocus => transform.position + Rotation * Vector3.forward * distance;
+
+        Vector3 Focus => _hasOverride || !target ? _overrideFocus : target.position + targetOffset;
+
+        Vector3 DesiredPosition() => Focus - Rotation * Vector3.forward * distance;
+
+        /// <summary>Look at a fixed point instead of the player (e.g. a cutscene), moving there over ~<paramref name="moveTime"/> s.</summary>
+        public void SetFocusOverride(Vector3 worldPoint, float moveTime = 0.6f)
+        {
+            _hasOverride = true;
+            _overrideFocus = worldPoint;
+            BeginSlowMove(moveTime);
+        }
+
+        /// <summary>Go back to following the player.</summary>
+        public void ClearFocusOverride(float moveTime = 0.6f)
+        {
+            if (!_hasOverride) return;
+            _hasOverride = false;
+            BeginSlowMove(moveTime);
+        }
+
+        void BeginSlowMove(float moveTime)
+        {
+            // SmoothDamp reaches the target in roughly 3-4x its smooth time.
+            _overrideSmoothTime = Mathf.Max(0.01f, moveTime / 3.5f);
+            _overrideSmoothUntil = Time.time + moveTime * 2f;
+        }
 
         /// <summary>Jump straight to the target (e.g. after teleporting through a doorway).</summary>
         public void SnapToTarget()

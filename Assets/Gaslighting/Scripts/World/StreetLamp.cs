@@ -70,6 +70,12 @@ namespace Gaslighting
         public UnityEvent onTurnedOn;
         public UnityEvent onTurnedOff;
 
+        /// <summary>Raised when the player switches the lamp on with the interact key.</summary>
+        public event System.Action<StreetLamp> PlayerSwitchedOn;
+
+        /// <summary>Centre of the lit circle on the ground.</summary>
+        public Vector3 LitAreaCenter => LightGroundCenter();
+
         public bool IsOn { get; private set; }
         public float Brightness => _brightness;
 
@@ -124,8 +130,11 @@ namespace Gaslighting
 
         void Update()
         {
-            if (playerCanToggle && GameInput.InteractPressed() && IsClosestInRange())
+            if (playerCanToggle && !LampCutscene.Playing && GameInput.InteractPressed() && IsClosestInRange())
+            {
                 Toggle();
+                if (IsOn) PlayerSwitchedOn?.Invoke(this);
+            }
 
             if (idleFlicker && IsOn && _routine == null && Random.value < idleFlickerChancePerSecond * Time.deltaTime)
                 _routine = StartCoroutine(IdleFlickerRoutine());
@@ -269,7 +278,7 @@ namespace Gaslighting
 
         void OnGUI()
         {
-            if (playerCanToggle && IsClosestInRange())
+            if (playerCanToggle && !LampCutscene.Playing && IsClosestInRange())
                 InteractionPrompt.Draw(transform.position + Vector3.up * 2.2f, promptText);
         }
 

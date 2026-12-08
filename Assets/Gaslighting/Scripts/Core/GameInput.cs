@@ -30,6 +30,7 @@ namespace Gaslighting
 
         public static bool InteractPressed()
         {
+            if (LampCutscene.Playing) return false; // no interacting during cutscenes
 #if ENABLE_INPUT_SYSTEM
             return (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
                 || (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
