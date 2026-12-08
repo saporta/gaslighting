@@ -94,6 +94,14 @@ namespace Gaslighting
             return WalkableSurface.IsWalkable(target + step.normalized * edgeMargin);
         }
 
+        /// <summary>Move the character along with a moving platform (lifts). Collides normally.</summary>
+        public void CarryBy(Vector3 delta)
+        {
+            if (delta.sqrMagnitude < 1e-12f) return;
+            _cc.Move(delta);
+            if (delta.y > 0f) _verticalVelocity = -2f; // don't build up fall speed while being lifted
+        }
+
         /// <summary>Instantly move the character (used by doors).</summary>
         public void Teleport(Vector3 position, Quaternion rotation)
         {

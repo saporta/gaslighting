@@ -20,6 +20,23 @@ namespace Gaslighting
         /// <summary>True when at least one active surface exists (movement is then restricted).</summary>
         public static bool AnyActive => s_All.Count > 0;
 
+        /// <summary>Every active surface.</summary>
+        public static IReadOnlyList<WalkableSurface> All => s_All;
+
+        /// <summary>World-space XZ rectangle covered by this surface (axis-aligned bounds of the rotated area).</summary>
+        public Rect WorldRectXZ()
+        {
+            float hx = size.x * 0.5f, hz = size.y * 0.5f;
+            Vector2 min = new(float.MaxValue, float.MaxValue), max = new(float.MinValue, float.MinValue);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 c = transform.TransformPoint(new Vector3((i & 1) == 0 ? -hx : hx, 0f, (i & 2) == 0 ? -hz : hz));
+                min = Vector2.Min(min, new Vector2(c.x, c.z));
+                max = Vector2.Max(max, new Vector2(c.x, c.z));
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
         [Tooltip("Width (X) and depth (Z) of the walkable area, in local units.")]
         public Vector2 size = new(4f, 4f);
 

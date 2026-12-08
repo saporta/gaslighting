@@ -26,14 +26,20 @@ Material:
     m_Ints: []
     m_Floats:
     - _BlackLift: 0.025
+    - _Clarity: 0.7
+    - _ClarityInDark: 0.6
+    - _ClarityRadius: 14
     - _Brightness: 0
-    - _Contrast: 1.25
+    - _Contrast: 1.32
     - _Flicker: 0.05
     - _Gamma: 1
-    - _GrainFps: 24
-    - _GrainIntensity: 0.06
-    - _GrainResponse: 0.3
-    - _GrainSize: 1
+    - _GrainClumping: 0.45
+    - _GrainFps: 18
+    - _GrainInLight: 0.2
+    - _GrainIntensity: 0.045
+    - _GrainLightEnd: 0.55
+    - _GrainLightStart: 0.12
+    - _GrainSize: 1.6
     - _Saturation: 0
     - _Vignette: 0.6
     m_Colors:

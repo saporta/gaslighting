@@ -353,5 +353,17 @@ MonoBehaviour:
   lanternFlicker: 1
   flickerAmount: 0.1
   flickerSpeed: 6
+  sway: 1
+  swayAmount: 0.05
+  maxSway: 0.3
+  swayFrequency: 2.2
+  swayDamping: 0.35
+  avoidCeilings: 1
+  ceilingClearance: 0.35
+  minLightHeight: 1.6
+  heightChangeSpeed: 12
+  ceilingLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
   lightSource: {fileID: 7888996082083993889}
   fogRevealer: {fileID: 7409995892587749270}
