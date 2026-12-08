@@ -16,7 +16,7 @@ namespace Gaslighting.EditorTools
         {
             int done = 0;
             done += Setup("garden_light", LampCutscene.Framing.LitArea, Vector2.zero);
-            done += Setup("final_light", LampCutscene.Framing.ShiftFromPlayer, new Vector2(2f, -1.5f));
+            done += Setup("final_light", LampCutscene.Framing.LitArea, Vector2.zero); // searchlight: centre where the beam lands
             for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
                 EditorSceneManager.MarkSceneDirty(UnityEngine.SceneManagement.SceneManager.GetSceneAt(i));
             Debug.Log($"Gaslighting: lamp cutscenes set up on {done} lamp(s). Save the scene to keep them.");
@@ -45,7 +45,7 @@ namespace Gaslighting.EditorTools
             cs.lamp = lamp;
             cs.framing = framing;
             cs.screenShift = shift;
-            cs.duration = 5f;
+            cs.duration = 15f;
             PrefabUtility.RecordPrefabInstancePropertyModifications(cs);
             Debug.Log($"Gaslighting: '{name}' -> LampCutscene ({framing}, shift {shift}).", lamp);
             return 1;

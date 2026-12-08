@@ -33,6 +33,35 @@ namespace Gaslighting
         [Range(0.3f, 3f)] public float lightHeightFactor = 1.2f;
         [Range(0.5f, 1.5f)] public float fogClearMultiplier = 2f;
 
+        [Header("Realistic light")]
+        [Tooltip("Shine from the bulb itself (real shadows from the pole, props and walls, brighter under the lamp) " +
+                 "instead of from high above (even disc).")]
+        public bool lightFromBulb = true;
+        [Tooltip("Pattern the light with a procedural cage/grime cookie (-1 = random per lamp, -2 = none).")]
+        public int cookieVariant = -1;
+        [Tooltip("Fake light bounced off the lit ground onto walls and undersides (0 = off).")]
+        [Range(0f, 0.3f)] public float bounceStrength = 0.07f;
+        [Tooltip("Visible cone of light in the hazy air (0 = off).")]
+        [Range(0f, 3f)] public float shaftStrength = 1f;
+        [Tooltip("Halo around the bulb (0 = off).")]
+        [Range(0f, 3f)] public float glowStrength = 1f;
+        public float glowSize = 1.6f;
+
+        [Header("Placement")]
+        [Tooltip("Find the floor under the bulb with a raycast (for lights mounted on walls). Off = the lamp's own " +
+                 "position is the floor.")]
+        public bool findGroundBelow = false;
+        [Tooltip("Height of the interaction prompt above the lamp's position.")]
+        public float promptHeight = 2.2f;
+
+        [Header("Aimed beam (searchlight)")]
+        [Tooltip("If set, the light is a beam from Beam Origin aimed at this point instead of shining straight down.")]
+        public Transform aimTarget;
+        [Tooltip("Where the beam starts (the lens). Defaults to the bulb.")]
+        public Transform beamOrigin;
+        [Tooltip("Radius of the lit spot where the beam lands (m).")]
+        [Min(0.1f)] public float beamRadius = 3.5f;
+
         [Header("Bulb")]
         public Color bulbEmissionColor = new(1f, 0.7f, 0.4f);
         public float bulbEmissionIntensity = 8f;
@@ -85,9 +114,14 @@ namespace Gaslighting
         MaterialPropertyBlock _mpb;
         float _seed;
 
+        Light _bounce;
+        LightShaft _shaft;
+        LightGlow _glow;
+
         void Awake()
         {
             _seed = Random.value * 100f;
+            SetUpRealisticLight();
             IsOn = startOn;
             SetLevel(startOn ? 1f : 0f, startOn ? lightColor : warmUpColor);
         }
@@ -243,17 +277,107 @@ namespace Gaslighting
             if (audioSource && flickerClip) audioSource.PlayOneShot(flickerClip, Random.Range(0.5f, 1f));
         }
 
+        void SetUpRealisticLight()
+        {
+            if (!Application.isPlaying) return;
+            if (lampLight)
+            {
+                lampLight.shadows = LightShadows.Soft;
+                lampLight.shadowNearPlane = 0.1f;
+                if (cookieVariant > -2)
+                {
+                    int v = cookieVariant >= 0 ? cookieVariant
+                        : Mathf.Abs(Mathf.RoundToInt(transform.position.x * 13.1f + transform.position.z * 7.7f));
+                    lampLight.cookie = LightFx.LampCookie(v);
+                }
+            }
+            // The bulb must not shadow its own light.
+            if (bulbRenderer && lightFromBulb) bulbRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            if (bounceStrength > 0f) _bounce = LightFx.EnsureChild<Light>(transform, "BounceLight (runtime)");
+            if (shaftStrength > 0f) _shaft = LightFx.EnsureChild<LightShaft>(transform, "LightShaft (runtime)");
+            if (glowStrength > 0f) _glow = LightFx.EnsureChild<LightGlow>(transform, "LightGlow (runtime)");
+        }
+
+        /// <summary>Light height above the ground: just under the bulb, or radius x height factor.</summary>
+        float LightHeight()
+        {
+            if (lightFromBulb && bulbRenderer)
+                return Mathf.Max(0.5f, bulbRenderer.bounds.min.y - 0.05f - GroundY());
+            return Mathf.Max(0.5f, lightRadius * lightHeightFactor);
+        }
+
+        Vector3 BeamOrigin() => beamOrigin ? beamOrigin.position
+            : bulbRenderer ? bulbRenderer.bounds.center : transform.position + Vector3.up * 2f;
+
+        void SetBeam(float brightness, Color color)
+        {
+            Vector3 origin = BeamOrigin();
+            Vector3 target = aimTarget.position;
+            Vector3 dir = target - origin;
+            float dist = Mathf.Max(0.5f, dir.magnitude);
+            dir /= dist;
+
+            if (lampLight)
+            {
+                // Start just in front of the lens so the housing doesn't shadow its own beam.
+                lampLight.type = LightType.Spot;
+                lampLight.transform.SetPositionAndRotation(origin + dir * 0.35f, Quaternion.LookRotation(dir));
+                float outer = Mathf.Clamp(2f * Mathf.Atan(beamRadius / dist) * Mathf.Rad2Deg, 1f, 170f);
+                lampLight.spotAngle = outer;
+                lampLight.innerSpotAngle = outer * Mathf.Clamp01(1f - Mathf.Max(edgeSoftness, 0.25f));
+                lampLight.range = dist * 1.6f;
+                lampLight.intensity = Mathf.Max(0f, intensity * brightness) * dist * dist;
+                lampLight.color = color;
+                lampLight.enabled = brightness > 0.0001f;
+            }
+            if (_bounce) LightFx.ApplyBounce(_bounce, target, beamRadius, intensity * brightness, color, bounceStrength);
+            if (_shaft)
+            {
+                _shaft.SetShape(origin, target, beamRadius, 0.45f);
+                _shaft.SetFade(0.0f, 0.06f, 0.8f, 1.05f);
+                _shaft.SetLevel(color, brightness * shaftStrength);
+            }
+            if (_glow) _glow.Set(origin + dir * 0.2f, glowSize, color, brightness * glowStrength);
+        }
+
         void SetLevel(float brightness, Color color)
         {
             _brightness = Mathf.Max(0f, brightness);
             _color = color;
 
-            CircleLight.Apply(lampLight, LightGroundCenter(), lightRadius, intensity * _brightness, _color,
-                edgeSoftness, lightHeightFactor);
+            if (aimTarget)
+            {
+                SetBeam(_brightness, _color);
+                UpdateRevealerAndBulb();
+                return;
+            }
 
+            Vector3 ground = LightGroundCenter();
+            float h = LightHeight();
+            CircleLight.Apply(lampLight, ground, lightRadius, intensity * _brightness, _color,
+                edgeSoftness, h / Mathf.Max(0.1f, lightRadius));
+
+            if (_bounce) LightFx.ApplyBounce(_bounce, ground, lightRadius, intensity * _brightness, _color, bounceStrength);
+            if (_shaft)
+            {
+                _shaft.SetShape(ground + Vector3.up * h, ground, lightRadius * 0.6f, 0.25f);
+                _shaft.SetLevel(_color, _brightness * shaftStrength);
+            }
+            if (_glow)
+            {
+                Vector3 bulb = bulbRenderer ? bulbRenderer.bounds.center : ground + Vector3.up * h;
+                _glow.Set(bulb, glowSize, _color, _brightness * glowStrength);
+            }
+
+            UpdateRevealerAndBulb();
+        }
+
+        void UpdateRevealerAndBulb()
+        {
             if (fogRevealer)
             {
-                fogRevealer.radius = lightRadius * fogClearMultiplier;
+                fogRevealer.radius = (aimTarget ? beamRadius : lightRadius) * fogClearMultiplier;
                 fogRevealer.strength = Mathf.Clamp01(_brightness);
                 fogRevealer.edgeSoftness = edgeSoftness;
             }
@@ -268,25 +392,47 @@ namespace Gaslighting
             }
         }
 
-        /// <summary>Ground point under the bulb (or under the lamp if there is no bulb).</summary>
+        float _groundY = float.NaN;
+
+        /// <summary>Floor height under the light.</summary>
+        float GroundY()
+        {
+            if (!findGroundBelow) return transform.position.y;
+            if (Application.isPlaying && !float.IsNaN(_groundY)) return _groundY;
+            Vector3 from = bulbRenderer ? bulbRenderer.bounds.center : transform.position;
+            // Highest surface below the bulb that isn't part of the lamp itself.
+            float y = float.NegativeInfinity;
+            foreach (var hit in Physics.RaycastAll(from, Vector3.down, 30f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider.transform.IsChildOf(transform)) continue;
+                if (hit.point.y > y) y = hit.point.y;
+            }
+            if (float.IsNegativeInfinity(y)) y = transform.position.y - 2.2f;
+            if (Application.isPlaying) _groundY = y;
+            return y;
+        }
+
+        /// <summary>Ground point under the bulb (or under the lamp if there is no bulb); the beam target for searchlights.</summary>
         Vector3 LightGroundCenter()
         {
+            if (aimTarget) return aimTarget.position;
             Vector3 p = bulbRenderer ? bulbRenderer.transform.position : transform.position;
-            p.y = transform.position.y;
+            p.y = GroundY();
             return p;
         }
 
         void OnGUI()
         {
             if (playerCanToggle && !LampCutscene.Playing && IsClosestInRange())
-                InteractionPrompt.Draw(transform.position + Vector3.up * 2.2f, promptText);
+                InteractionPrompt.Draw(transform.position + Vector3.up * promptHeight, promptText);
         }
 
 #if UNITY_EDITOR
         void OnDrawGizmosSelected()
         {
             UnityEditor.Handles.color = new Color(1f, 0.75f, 0.4f, 0.9f);
-            UnityEditor.Handles.DrawWireDisc(LightGroundCenter() + Vector3.up * 0.05f, Vector3.up, lightRadius);
+            UnityEditor.Handles.DrawWireDisc(LightGroundCenter() + Vector3.up * 0.05f, Vector3.up, aimTarget ? beamRadius : lightRadius);
+            if (aimTarget) UnityEditor.Handles.DrawDottedLine(BeamOrigin(), aimTarget.position, 4f);
             UnityEditor.Handles.color = new Color(0.5f, 1f, 0.5f, 0.6f);
             UnityEditor.Handles.DrawWireDisc(transform.position + Vector3.up * 0.05f, Vector3.up, interactDistance);
         }

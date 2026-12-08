@@ -40,7 +40,7 @@ namespace Gaslighting
 
         [Header("Timing")]
         [Tooltip("How long the player is locked (seconds).")]
-        public float duration = 10f;
+        public float duration = 15f;
         public bool playOnce = true;
 
         [Header("Events (hook the animation here)")]

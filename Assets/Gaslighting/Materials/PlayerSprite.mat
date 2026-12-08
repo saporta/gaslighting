@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: PlayerSprite
-  m_Shader: {fileID: 4800000, guid: 13c02b14c4d048fa9653293d54f6e0e1, type: 3}
+  m_Shader: {fileID: 4800000, guid: 94900a1fd23c4c3993800a2330b6b4a9, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -34,6 +34,12 @@ Material:
     m_Ints: []
     m_Floats:
     - PixelSnap: 0
+    - _Detail: 1.2
+    - _DetailBlur: 2
+    - _Exposure: 0.85
+    - _Gamma: 1.1
+    - _Knee: 0.45
+    - _WhitePoint: 0.78
     - _EnableExternalAlpha: 0
     - _ZWrite: 0
     m_Colors:

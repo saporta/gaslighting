@@ -23,17 +23,45 @@ namespace Gaslighting
         [Tooltip("Can be animated by gameplay (e.g. lantern running out of oil).")]
         [Range(0f, 1f)] public float brightness = 1f;
 
+        public enum LightStyle
+        {
+            [Tooltip("A point light at hand height: long moving shadows, lights walls, brighter close to you.")]
+            HandLantern,
+            [Tooltip("The old even disc from high above.")]
+            OverheadDisc,
+        }
+
+        [Header("Style")]
+        public LightStyle style = LightStyle.HandLantern;
+        [Tooltip("Lantern position relative to the character: x = screen right, y = up, z = toward the camera (m).")]
+        public Vector3 lanternOffset = new(-0.38f, 0.9f, 0.25f);
+        [Tooltip("Mirror the lantern's x offset when this sprite is flipped (the character turned around).")]
+        public SpriteRenderer facingSprite;
+        [Tooltip("Lantern brightness multiplier (it is brighter close by and falls off with distance).")]
+        [Min(0f)] public float lanternPower = 3f;
+        [Tooltip("Light range as a multiple of the radius.")]
+        [Range(0.5f, 3f)] public float lanternRange = 1.4f;
+        [Tooltip("Fake light bounced off the ground onto walls and undersides (0 = off).")]
+        [Range(0f, 0.3f)] public float bounceStrength = 0.05f;
+        [Tooltip("Halo around the lantern in the hazy air (0 = off).")]
+        [Range(0f, 3f)] public float glowStrength = 1f;
+        public float glowSize = 1.3f;
+
         [Header("Lantern flicker")]
         public bool lanternFlicker = true;
-        [Range(0f, 0.5f)] public float flickerAmount = 0.1f;
+        [Range(0f, 0.5f)] public float flickerAmount = 0.15f;
         public float flickerSpeed = 6f;
+        [Tooltip("How often (per second) the flame gutters: a quick dip in brightness.")]
+        [Range(0f, 2f)] public float gutterChancePerSecond = 0.35f;
+        [Tooltip("How far the light dips when it gutters (0.4 = down to 60%).")]
+        [Range(0f, 1f)] public float gutterDepth = 0.4f;
 
         [Header("Sway (lantern swinging with movement)")]
         public bool sway = true;
         [Tooltip("How far (metres) the light circle lags behind per m/s of movement.")]
-        [Range(0f, 0.2f)] public float swayAmount = 0.05f;
+        [Range(0f, 0.3f)] public float swayAmount = 0.14f;
         [Tooltip("Upper limit of the offset, in metres.")]
-        [Range(0f, 1f)] public float maxSway = 0.3f;
+        [Range(0f, 1.5f)] public float maxSway = 0.7f;
         [Tooltip("Swing frequency of the lantern (higher = snappier).")]
         [Range(0.5f, 8f)] public float swayFrequency = 2.2f;
         [Tooltip("0 = swings forever, 1 = no overshoot.")]
@@ -59,18 +87,40 @@ namespace Gaslighting
         Vector3 _lastPos;
         Vector3 _swayOffset, _swayVelocity;
         float _height = -1f;
+        float _gutter = 1f, _gutterTarget = 1f, _gutterUntil;
+
+        Light _bounce;
+        LightGlow _glow;
+        float _side = 1f;
 
         void Awake()
         {
             _seed = Random.value * 100f;
             _lastPos = transform.position;
+            if (bounceStrength > 0f) _bounce = LightFx.EnsureChild<Light>(transform, "BounceLight (runtime)");
+            if (glowStrength > 0f) _glow = LightFx.EnsureChild<LightGlow>(transform, "LightGlow (runtime)");
+            if (!facingSprite) facingSprite = GetComponentInChildren<SpriteRenderer>();
         }
 
         void Update()
         {
             float flicker = 1f;
             if (lanternFlicker)
+            {
                 flicker = 1f + (Mathf.PerlinNoise(Time.time * flickerSpeed, _seed) - 0.5f) * 2f * flickerAmount;
+                // Occasional gutter: a short, fast dip (sometimes a double dip), like a draught on the flame.
+                if (Time.time >= _gutterUntil)
+                {
+                    _gutterTarget = 1f;
+                    if (Random.value < gutterChancePerSecond * Time.deltaTime)
+                    {
+                        _gutterTarget = 1f - gutterDepth * Random.Range(0.4f, 1f);
+                        _gutterUntil = Time.time + Random.Range(0.04f, 0.14f);
+                    }
+                }
+                _gutter = Mathf.Lerp(_gutter, _gutterTarget, 1f - Mathf.Exp(-(_gutterTarget < _gutter ? 40f : 12f) * Time.deltaTime));
+                flicker *= _gutter;
+            }
             UpdateSway();
             UpdateHeight();
             Apply(brightness * flicker);
@@ -149,9 +199,16 @@ namespace Gaslighting
         void Apply(float b)
         {
             Vector3 center = transform.position + (Application.isPlaying ? _swayOffset : Vector3.zero);
-            float heightFactor = Application.isPlaying && _height > 0f ? _height / Mathf.Max(0.1f, lightRadius) : lightHeightFactor;
-            CircleLight.Apply(lightSource, center, lightRadius, intensity * b, lightColor,
-                edgeSoftness, heightFactor);
+            if (style == LightStyle.HandLantern)
+                ApplyLantern(center, b);
+            else
+            {
+                float heightFactor = Application.isPlaying && _height > 0f ? _height / Mathf.Max(0.1f, lightRadius) : lightHeightFactor;
+                CircleLight.Apply(lightSource, center, lightRadius, intensity * b, lightColor,
+                    edgeSoftness, heightFactor);
+            }
+
+            if (_bounce) LightFx.ApplyBounce(_bounce, center, lightRadius * 0.7f, intensity * b, lightColor, bounceStrength);
 
             if (fogRevealer)
             {
@@ -159,6 +216,43 @@ namespace Gaslighting
                 fogRevealer.strength = Mathf.Clamp01(b);
                 fogRevealer.edgeSoftness = edgeSoftness;
             }
+        }
+
+        /// <summary>World position of the lantern (hand height, beside the character, swaying).</summary>
+        public Vector3 LanternPosition(Vector3 center)
+        {
+            var cam = Camera.main;
+            Vector3 right = cam ? cam.transform.right : Vector3.right;
+            Vector3 toCam = cam ? -cam.transform.forward : Vector3.back;
+            right.y = 0f; toCam.y = 0f;
+            right.Normalize(); toCam.Normalize();
+            // Swap hands smoothly when the character turns around.
+            float side = facingSprite && facingSprite.flipX ? -1f : 1f;
+            _side = Application.isPlaying ? Mathf.MoveTowards(_side, side, Time.deltaTime * 8f) : side;
+            // The swing also lifts the lantern a little at the ends of its arc.
+            float lift = Application.isPlaying ? _swayOffset.sqrMagnitude * 0.6f : 0f;
+            return center + right * (lanternOffset.x * _side) + Vector3.up * (lanternOffset.y + lift) + toCam * lanternOffset.z;
+        }
+
+        void ApplyLantern(Vector3 center, float b)
+        {
+            if (!lightSource) return;
+            Vector3 pos = LanternPosition(center);
+            float h = Mathf.Max(0.3f, lanternOffset.y);
+            lightSource.type = LightType.Point;
+            lightSource.transform.SetPositionAndRotation(pos, Quaternion.identity);
+            lightSource.range = lightRadius * lanternRange;
+            // Inverse-square: the ground right below gets intensity * lanternPower, further away falls off.
+            lightSource.intensity = Mathf.Max(0f, intensity * b) * lanternPower * h * h;
+            lightSource.color = lightColor;
+            lightSource.enabled = b > 0.0001f;
+            if (Application.isPlaying)
+            {
+                lightSource.shadows = LightShadows.Soft;
+                // Keeps the character's own sprite (right next to the lantern) out of its shadow map.
+                lightSource.shadowNearPlane = 0.45f;
+            }
+            if (_glow) _glow.Set(pos, glowSize, lightColor, b * glowStrength);
         }
     }
 }

@@ -180,6 +180,17 @@ MonoBehaviour:
   edgeSoftness: 0.06
   lightHeightFactor: 1.2
   fogClearMultiplier: 1
+  lightFromBulb: 1
+  cookieVariant: -1
+  bounceStrength: 0.07
+  shaftStrength: 1
+  glowStrength: 1
+  glowSize: 1.6
+  findGroundBelow: 0
+  promptHeight: 2.2
+  aimTarget: {fileID: 0}
+  beamOrigin: {fileID: 0}
+  beamRadius: 3.5
   bulbEmissionColor: {r: 1, g: 0.7, b: 0.4, a: 1}
   bulbEmissionIntensity: 8
   flickerDuration: 1.4
@@ -735,7 +746,7 @@ Transform:
   m_GameObject: {fileID: 8111428040433708451}
   serializedVersion: 2
   m_LocalRotation: {x: 0.7071068, y: -0, z: -0, w: 0.7071068}
-  m_LocalPosition: {x: 1, y: 8.400001, z: 0}
+  m_LocalPosition: {x: 1, y: 3.49, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -753,9 +764,9 @@ Light:
   m_Type: 0
   m_Color: {r: 1, g: 0.4, b: 0.15, a: 1}
   m_Intensity: 0
-  m_Range: 17.49496
-  m_SpotAngle: 79.61114
-  m_InnerSpotAngle: 74.83447
+  m_Range: 12.514833
+  m_SpotAngle: 127.00094
+  m_InnerSpotAngle: 119.38088
   m_CookieSize2D: {x: 0.5, y: 0.5}
   m_Shadows:
     m_Type: 2
