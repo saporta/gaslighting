@@ -20,6 +20,11 @@ namespace Gaslighting
         public bool requireInteract = false;
         public float pickupRadius = 0.9f;
 
+        [Header("Sound")]
+        [Tooltip("Played on pickup (empty = the game's default key pickup sound).")]
+        public AudioClip pickupClip;
+        [Range(0f, 1f)] public float pickupVolume = 0.8f;
+
         [Header("Idle animation")]
         [Tooltip("Child that bobs and spins. Defaults to the first child.")]
         public Transform visual;
@@ -76,6 +81,8 @@ namespace Gaslighting
             if (_taken) return;
             _taken = true;
             KeyInventory.Add(keyId, displayName);
+            // Mostly flat so it's clearly heard; the key itself is switched off right after.
+            GameAudio.PlayAt(pickupClip ? pickupClip : GameAudio.KeyPickup, transform.position, pickupVolume, 0f, 0.3f);
             GameHud.Toast($"Picked up the {displayName}.");
             StartCoroutine(PickupRoutine());
         }

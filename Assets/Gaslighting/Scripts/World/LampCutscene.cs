@@ -38,6 +38,16 @@ namespace Gaslighting
         [Tooltip("Seconds to fade the colour in and out.")]
         public float saturationFadeTime = 0.8f;
 
+        [Header("Ambience (plays only during the cutscene)")]
+        [Tooltip("Background sound for the cutscene. Empty = the game's default for this lamp " +
+                 "(garden_light: courtyard at dawn, final_light: war).")]
+        public AudioClip ambience;
+        [Range(0f, 1f)] public float ambienceVolume = 0.7f;
+        public float ambienceFadeIn = 1.5f;
+        public float ambienceFadeOut = 2f;
+        [Tooltip("Start this many seconds into the recording.")]
+        public float ambienceStartTime = 0f;
+
         [Header("Timing")]
         [Tooltip("How long the player is locked (seconds).")]
         public float duration = 15f;
@@ -55,6 +65,9 @@ namespace Gaslighting
         public UnityEvent onCutsceneEnd;
 
         public static bool Playing { get; private set; }
+
+        /// <summary>Raised when this cutscene starts (extras like runners hook in here).</summary>
+        public event System.Action<LampCutscene> Started;
 
         static readonly int ID_SaturationBoost = Shader.PropertyToID("_GaslightingSaturationBoost");
         static float s_Saturation;
@@ -130,13 +143,28 @@ namespace Gaslighting
             }
 
             onCutsceneStart?.Invoke();
+            Started?.Invoke(this);
             StartCoroutine(FadeSaturation(saturation, saturationFadeTime));
-            yield return new WaitForSeconds(duration);
+
+            bool ending = !string.IsNullOrEmpty(loadSceneAfter);
+            var amb = StartAmbience();
+            if (amb && !ending)
+            {
+                // Fade the sound out so it's gone exactly when the cutscene ends.
+                float fadeOut = Mathf.Min(ambienceFadeOut, duration * 0.5f);
+                yield return new WaitForSeconds(Mathf.Max(0f, duration - fadeOut));
+                StartCoroutine(FadeAudio(amb, 0f, fadeOut, stopAndDestroy: true));
+                yield return new WaitForSeconds(fadeOut);
+            }
+            else
+                yield return new WaitForSeconds(duration);
             onCutsceneEnd?.Invoke();
 
-            if (!string.IsNullOrEmpty(loadSceneAfter))
+            if (ending)
             {
                 // Final scene: fade to black and leave; the player stays locked until the scene changes.
+                // The sound fades out together with the picture.
+                if (amb) StartCoroutine(FadeAudio(amb, 0f, endFadeTime, stopAndDestroy: true));
                 ScreenFade.FadeTo(1f, endFadeTime);
                 yield return new WaitForSecondsRealtime(endFadeTime + 0.3f);
                 SetSaturation(0f);
@@ -151,6 +179,53 @@ namespace Gaslighting
             if (cam) cam.ClearFocusOverride(cameraMoveTime);
             if (player) player.InputEnabled = true;
             Playing = false;
+        }
+
+        AudioClip AmbienceClip()
+        {
+            if (ambience) return ambience;
+            string n = name.ToLowerInvariant();
+            if (n.Contains("garden")) return GameAudio.CourtyardAmbience;
+            if (n.Contains("final")) return GameAudio.WarAmbience;
+            return null;
+        }
+
+        AudioSource StartAmbience()
+        {
+            var clip = AmbienceClip();
+            if (!clip || ambienceVolume <= 0f) return null;
+            var go = new GameObject("CutsceneAmbience (runtime)");
+            go.transform.SetParent(transform, false);
+            var src = go.AddComponent<AudioSource>();
+            src.playOnAwake = false;
+            src.spatialBlend = 0f; // all around you
+            src.loop = true;
+            src.clip = clip;
+            src.volume = 0f;
+            src.Play();
+            if (ambienceStartTime > 0f && ambienceStartTime < clip.length) src.time = ambienceStartTime;
+            StartCoroutine(FadeAudio(src, ambienceVolume, ambienceFadeIn, stopAndDestroy: false));
+            return src;
+        }
+
+        static IEnumerator FadeAudio(AudioSource src, float to, float seconds, bool stopAndDestroy)
+        {
+            if (!src) yield break;
+            float from = src.volume;
+            for (float t = 0f; t < seconds && src; t += Time.unscaledDeltaTime)
+            {
+                // Equal-power-ish curve: sounds smoother than a straight line.
+                float k = Mathf.SmoothStep(0f, 1f, t / seconds);
+                src.volume = Mathf.Lerp(from, to, k);
+                yield return null;
+            }
+            if (!src) yield break;
+            src.volume = to;
+            if (stopAndDestroy)
+            {
+                src.Stop();
+                Destroy(src.gameObject);
+            }
         }
 
         void OnDestroy()

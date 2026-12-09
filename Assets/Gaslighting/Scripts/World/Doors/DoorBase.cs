@@ -43,6 +43,11 @@ namespace Gaslighting
         [Tooltip("Optional object shown only while locked (a padlock, a chain, ...).")]
         public GameObject lockVisual;
 
+        [Header("Sound")]
+        [Tooltip("Played when the door opens (empty = the game's default door sound).")]
+        public AudioClip openClip;
+        [Range(0f, 1f)] public float openVolume = 0.8f;
+
         [Header("Hinge (optional)")]
         [Tooltip("The door leaf rotates around this transform's Y axis when it opens. Leave empty for no animation.")]
         public Transform hinge;
@@ -195,6 +200,7 @@ namespace Gaslighting
                 ShowMessage($"Unlocked with the {keyName}.", 1.2f);
                 yield return new WaitForSeconds(0.35f);
             }
+            GameAudio.PlayAt(openClip ? openClip : GameAudio.DoorOpen, transform.position + Vector3.up, openVolume, 0.05f, 0.3f); // mostly flat: the camera jumps to the other side mid-sound
             if (hinge) yield return SwingTo(1f, openTime);
 
             s_Fader = this;

@@ -35,7 +35,16 @@ namespace Gaslighting
             new(220f, 344f), new(217f, 347f), new(211f, 343f), new(205f, 337f),
         };
 
+        [Header("Footsteps")]
+        [Tooltip("Step sound (empty = the game's default).")]
+        public AudioClip footstep;
+        [Range(0f, 1f)] public float footstepVolume = 0.45f;
+        [Tooltip("Walk frames where a foot hits the ground (two per loop).")]
+        public int[] footContactFrames = { 0, 4 };
+        [Range(0f, 0.3f)] public float footstepPitchJitter = 0.08f;
+
         SpriteRenderer _sr;
+        AudioSource _steps;
         int _frame = -1; // -1 = idle
         Vector3 _lastPos;
         float _phase, _speed, _stillTime;
@@ -69,7 +78,9 @@ namespace Gaslighting
                 if (referenceSpeed > 0f)
                     rate *= Mathf.Clamp(_speed / referenceSpeed, rateRange.x, rateRange.y);
                 _phase = Mathf.Repeat(_phase + rate * dt, walkFrames.Length);
-                _frame = Mathf.Min((int)_phase, walkFrames.Length - 1);
+                int frame = Mathf.Min((int)_phase, walkFrames.Length - 1);
+                if (frame != _frame && System.Array.IndexOf(footContactFrames, frame) >= 0) PlayStep();
+                _frame = frame;
                 var f = walkFrames[_frame];
                 if (f) _sr.sprite = f;
             }
@@ -82,6 +93,19 @@ namespace Gaslighting
             }
         }
     
+        void PlayStep()
+        {
+            var clip = footstep ? footstep : GameAudio.Footstep;
+            if (!clip) return;
+            if (!_steps)
+            {
+                _steps = gameObject.AddComponent<AudioSource>();
+                GameAudio.Setup3D(_steps, 2f, 25f);
+            }
+            _steps.pitch = 1f + Random.Range(-footstepPitchJitter, footstepPitchJitter);
+            _steps.PlayOneShot(clip, footstepVolume * Random.Range(0.8f, 1f));
+        }
+
         /// <summary>World position of the flashlight lens in the sprite currently shown (follows the frame and flip).</summary>
         public bool TryGetLightAnchor(out Vector3 world)
         {

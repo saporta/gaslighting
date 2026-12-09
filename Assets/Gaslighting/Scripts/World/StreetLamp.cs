@@ -91,9 +91,18 @@ namespace Gaslighting
         public Renderer bulbRenderer;
         public FogRevealer fogRevealer;
 
-        [Header("Optional audio")]
+        [Header("Audio (empty clips use the game's default sounds)")]
         public AudioSource audioSource;
+        [Tooltip("Clicks while the lamp sputters on.")]
         public AudioClip flickerClip;
+        [Tooltip("Played when the player flips the switch.")]
+        public AudioClip toggleClip;
+        [Range(0f, 1f)] public float toggleVolume = 0.8f;
+        [Tooltip("Looping electrical hum while the lamp is lit.")]
+        public AudioClip buzzClip;
+        [Range(0f, 1f)] public float buzzVolume = 0.12f;
+        [Tooltip("Distance (m) at which the hum fades out completely.")]
+        public float buzzDistance = 9f;
 
         [Header("Events")]
         public UnityEvent onTurnedOn;
@@ -122,6 +131,7 @@ namespace Gaslighting
         {
             _seed = Random.value * 100f;
             SetUpRealisticLight();
+            SetUpAudio();
             IsOn = startOn;
             SetLevel(startOn ? 1f : 0f, startOn ? lightColor : warmUpColor);
         }
@@ -167,6 +177,8 @@ namespace Gaslighting
             if (playerCanToggle && !LampCutscene.Playing && GameInput.InteractPressed() && IsClosestInRange())
             {
                 Toggle();
+                var tc = toggleClip ? toggleClip : GameAudio.LightSwitch;
+                if (audioSource && tc) audioSource.PlayOneShot(tc, toggleVolume);
                 if (IsOn) PlayerSwitchedOn?.Invoke(this);
             }
 
@@ -274,7 +286,8 @@ namespace Gaslighting
 
         void PlayClick()
         {
-            if (audioSource && flickerClip) audioSource.PlayOneShot(flickerClip, Random.Range(0.5f, 1f));
+            var clip = flickerClip ? flickerClip : GameAudio.LightSwitch;
+            if (audioSource && clip) audioSource.PlayOneShot(clip, Random.Range(0.15f, 0.35f));
         }
 
         void SetUpRealisticLight()
@@ -373,8 +386,35 @@ namespace Gaslighting
             UpdateRevealerAndBulb();
         }
 
+        AudioSource _buzz;
+
+        void SetUpAudio()
+        {
+            if (!Application.isPlaying) return;
+            if (!audioSource) audioSource = gameObject.AddComponent<AudioSource>();
+            GameAudio.Setup3D(audioSource, 1.5f, 20f);
+
+            var clip = buzzClip ? buzzClip : GameAudio.LightBuzz;
+            if (!clip || buzzVolume <= 0f) return;
+            var go = new GameObject("Buzz (runtime)");
+            go.transform.SetParent(transform, false);
+            go.transform.position = bulbRenderer ? bulbRenderer.bounds.center : transform.position + Vector3.up * 2f;
+            _buzz = go.AddComponent<AudioSource>();
+            GameAudio.Setup3D(_buzz, 1f, buzzDistance);
+            _buzz.clip = clip;
+            _buzz.loop = true;
+            _buzz.volume = 0f;
+            // Each lamp starts at a different point in the loop and pitch so they don't hum in unison.
+            _buzz.pitch = Random.Range(0.94f, 1.06f);
+            _buzz.time = Random.Range(0f, Mathf.Max(0f, clip.length - 0.1f));
+            _buzz.Play();
+        }
+
         void UpdateRevealerAndBulb()
         {
+            // The hum follows the light: louder when brighter, silent when off.
+            if (_buzz) _buzz.volume = buzzVolume * Mathf.Clamp01(_brightness);
+
             if (fogRevealer)
             {
                 fogRevealer.radius = (aimTarget ? beamRadius : lightRadius) * fogClearMultiplier;

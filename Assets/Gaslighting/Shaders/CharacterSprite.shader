@@ -38,7 +38,7 @@ Shader "Gaslighting/CharacterSprite"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_instancing
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/2D/Include/Core2D.hlsl"
 
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
 
@@ -54,10 +54,13 @@ Shader "Gaslighting/CharacterSprite"
             Varyings Vert (Attributes i)
             {
                 UNITY_SETUP_INSTANCE_ID(i);
+                // SpriteRenderer flipX/flipY and colour come in as per-sprite data, not vertex data.
+                SetUpSpriteInstanceProperties();
+                float3 pos = UnityFlipSprite(i.positionOS.xyz, unity_SpriteProps.xy);
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(i.positionOS.xyz);
+                o.positionCS = TransformObjectToHClip(pos);
                 o.uv = TRANSFORM_TEX(i.uv, _MainTex);
-                o.color = i.color * _Color;
+                o.color = i.color * _Color * unity_SpriteColor;
                 return o;
             }
 
