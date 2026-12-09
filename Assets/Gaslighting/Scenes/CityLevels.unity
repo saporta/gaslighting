@@ -37787,7 +37787,7 @@ MonoBehaviour:
   idleFlickerChancePerSecond: 0.06
   playerCanToggle: 1
   interactDistance: 3
-  promptText: '[E] Switch on searchlight'
+  promptText: '[E] Activate lamp'
   lampLight: {fileID: 628418122}
   bulbRenderer: {fileID: 495527246}
   fogRevealer: {fileID: 152646315}

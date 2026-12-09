@@ -43,6 +43,14 @@ namespace Gaslighting
         public float duration = 15f;
         public bool playOnce = true;
 
+        [Header("Notification")]
+        [Tooltip("Shown during the cutscene (Figma notification style). Leave empty for none.")]
+        [TextArea] public string notificationText = "But what do you mean\nit\u2019s not working";
+        [Tooltip("Seconds after the cutscene starts before the notification appears.")]
+        public float notificationDelay = 2f;
+        [Tooltip("Seconds the notification stays on screen.")]
+        public float notificationDuration = 4f;
+
         [Header("Events (hook the animation here)")]
         public UnityEvent onCutsceneStart;
         public UnityEvent onCutsceneEnd;
@@ -124,6 +132,7 @@ namespace Gaslighting
 
             onCutsceneStart?.Invoke();
             StartCoroutine(FadeSaturation(saturation, saturationFadeTime));
+            if (!string.IsNullOrWhiteSpace(notificationText)) StartCoroutine(ShowNotification());
             yield return new WaitForSeconds(duration);
             onCutsceneEnd?.Invoke();
             StartCoroutine(FadeSaturation(0f, saturationFadeTime));
@@ -131,6 +140,12 @@ namespace Gaslighting
             if (cam) cam.ClearFocusOverride(cameraMoveTime);
             if (player) player.InputEnabled = true;
             Playing = false;
+        }
+
+        IEnumerator ShowNotification()
+        {
+            yield return new WaitForSeconds(notificationDelay);
+            NotificationUI.Show(notificationText, notificationDuration);
         }
 
         void OnDestroy()

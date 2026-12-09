@@ -3,16 +3,14 @@ using UnityEngine;
 namespace Gaslighting
 {
     /// <summary>
-    /// Minimal on-screen HUD (IMGUI placeholder): a short message at the bottom of the screen and the keys you carry
-    /// in the top-left corner. Created automatically when Play mode starts; call <see cref="Toast"/> from anywhere.
+    /// Minimal on-screen HUD: messages use the Figma-style <see cref="NotificationUI"/>; the keys you carry are listed
+    /// in the top-left corner (IMGUI placeholder). Created automatically when Play mode starts; call <see cref="Toast"/> from anywhere.
     /// </summary>
     public class GameHud : MonoBehaviour
     {
         static GameHud s_Instance;
 
-        string _toast;
-        float _toastUntil;
-        GUIStyle _style, _small;
+        GUIStyle _small;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Create()
@@ -23,31 +21,14 @@ namespace Gaslighting
             s_Instance = go.AddComponent<GameHud>();
         }
 
-        public static void Toast(string text, float seconds = 2.2f)
-        {
-            if (!s_Instance) Create();
-            s_Instance._toast = text;
-            s_Instance._toastUntil = Time.time + seconds;
-        }
+        public static void Toast(string text, float seconds = 2.2f) => NotificationUI.Show(text, seconds);
 
         void OnGUI()
         {
-            _style ??= new GUIStyle(GUI.skin.label)
-            {
-                alignment = TextAnchor.MiddleCenter, fontSize = 18, fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color(1f, 0.92f, 0.75f) }
-            };
             _small ??= new GUIStyle(GUI.skin.label)
             {
                 fontSize = 14, normal = { textColor = new Color(0.9f, 0.85f, 0.7f) }
             };
-
-            if (Time.time < _toastUntil)
-            {
-                float a = Mathf.Clamp01((_toastUntil - Time.time) / 0.4f);
-                var rect = new Rect(0, Screen.height * 0.8f, Screen.width, 30f);
-                Shadowed(rect, _toast, _style, a);
-            }
 
             float y = 10f;
             foreach (var kv in KeyInventory.Keys)
