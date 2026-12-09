@@ -84,7 +84,7 @@ namespace Gaslighting
         [Header("Interaction")]
         public bool playerCanToggle = true;
         public float interactDistance = 2.5f;
-        public string promptText = "[E] Toggle lamp";
+        public string promptText = "[E] Activate lamp";
 
         [Header("References")]
         public Light lampLight;

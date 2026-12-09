@@ -202,7 +202,7 @@ MonoBehaviour:
   idleFlickerChancePerSecond: 0.06
   playerCanToggle: 1
   interactDistance: 2.5
-  promptText: '[E] Toggle lamp'
+  promptText: '[E] Activate lamp'
   lampLight: {fileID: 6228098696519894303}
   bulbRenderer: {fileID: 177819041865323238}
   fogRevealer: {fileID: 8520386965858678581}
