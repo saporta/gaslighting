@@ -42,6 +42,7 @@ namespace Gaslighting
 
         Text _role, _company, _idLabel, _idNumber, _xKey;
         Image[] _photoBox, _closeSquare, _closeRect;
+        Image _photo;
         Image _closeSquareFill, _closeRectFill;
         Text _closeText;
         RectMask2D _closeMask;
@@ -164,7 +165,7 @@ namespace Gaslighting
             _photoBox = BoxAt(_card, "PhotoFrame", 785f, 314.19f, 181f, 206f, false, drawn: false);
             if (_s.photo)
             {
-                var photo = HudUi.Rect("Photo", _card, 785f + Line - ClipX, 314.19f + Line - ClipY, 181f - 2 * Line, 206f - 2 * Line)
+                var photo = _photo = HudUi.Rect("Photo", _card, 785f + Line - ClipX, 314.19f + Line - ClipY, 181f - 2 * Line, 206f - 2 * Line)
                     .gameObject.AddComponent<Image>();
                 photo.sprite = _s.photo;
                 photo.preserveAspect = true;
@@ -325,6 +326,7 @@ namespace Gaslighting
 
             // Card content types itself in while it swings.
             HudUi.DrawPath(_photoBox, HudUi.Step(t, 0.7f, 0.6f));
+            if (_photo) _photo.color = new Color(1f, 1f, 1f, HudUi.Step(t, 1.1f, 0.5f));
             Type(_role, _s.role, t, 0.9f, 0.45f);
             Type(_company, _s.company, t, 1.2f, 0.8f);
             Type(_idLabel, _s.idLabel, t, 1.7f, 0.5f);

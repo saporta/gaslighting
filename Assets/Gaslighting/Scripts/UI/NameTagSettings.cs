@@ -18,7 +18,7 @@ namespace Gaslighting
         public Sprite photo;
         public string role = "Electrician";
         [TextArea] public string company = "Services provided\nby GSLtR Corp";
-        public string idLabel = "Identity number";
+        public string idLabel = "Serial number";
         public string idNumber = "0030011933";
 
         [Header("Look")]

@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: NameTagSettings
   m_EditorClassIdentifier: Assembly-CSharp::Gaslighting.NameTagSettings
   showOnGameStart: 1
-  photo: {fileID: 0}
+  photo: {fileID: 21300000, guid: 18eeb7dfba9c4c98ae0bf69e07d693ae, type: 3}
   role: Electrician
   company: 'Services provided
 
     by GSLtR Corp'
-  idLabel: Identity number
+  idLabel: Serial number
   idNumber: '0030011933'
   backgroundOpacity: 0.9
   startAngle: 24
