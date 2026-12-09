@@ -25,7 +25,18 @@ namespace Gaslighting
         [Tooltip("Keep walking this long after stopping, so short stops don't snap to idle (s).")]
         public float idleDelay = 0.08f;
 
+        [Header("Flashlight anchor (pixels in the frame, from the top-left)")]
+        [Tooltip("Where the flashlight lens is in the idle sprite.")]
+        public Vector2 idleLightPixel = new(213f, 342f);
+        [Tooltip("Where the flashlight lens is in each walk frame (same order as Walk Frames).")]
+        public Vector2[] walkLightPixels =
+        {
+            new(203f, 338f), new(206f, 342f), new(212f, 342f), new(217f, 341f),
+            new(220f, 344f), new(217f, 347f), new(211f, 343f), new(205f, 337f),
+        };
+
         SpriteRenderer _sr;
+        int _frame = -1; // -1 = idle
         Vector3 _lastPos;
         float _phase, _speed, _stillTime;
 
@@ -58,15 +69,35 @@ namespace Gaslighting
                 if (referenceSpeed > 0f)
                     rate *= Mathf.Clamp(_speed / referenceSpeed, rateRange.x, rateRange.y);
                 _phase = Mathf.Repeat(_phase + rate * dt, walkFrames.Length);
-                var f = walkFrames[Mathf.Min((int)_phase, walkFrames.Length - 1)];
+                _frame = Mathf.Min((int)_phase, walkFrames.Length - 1);
+                var f = walkFrames[_frame];
                 if (f) _sr.sprite = f;
             }
             else
             {
                 // Start the next walk on a contact pose rather than mid-stride.
                 _phase = 0f;
+                _frame = -1;
                 if (idle) _sr.sprite = idle;
             }
+        }
+    
+        /// <summary>World position of the flashlight lens in the sprite currently shown (follows the frame and flip).</summary>
+        public bool TryGetLightAnchor(out Vector3 world)
+        {
+            world = default;
+            if (!_sr) _sr = GetComponent<SpriteRenderer>();
+            var sprite = _sr ? _sr.sprite : null;
+            if (!sprite) return false;
+            Vector2 px = _frame >= 0 && walkLightPixels != null && _frame < walkLightPixels.Length
+                ? walkLightPixels[_frame] : idleLightPixel;
+            Rect rect = sprite.rect;
+            float ppu = sprite.pixelsPerUnit;
+            // Pixel from the top-left -> offset from the sprite pivot (pivot is in pixels from the bottom-left).
+            var local = new Vector3((px.x - sprite.pivot.x) / ppu, ((rect.height - px.y) - sprite.pivot.y) / ppu, 0f);
+            if (_sr.flipX) local.x = -local.x;
+            world = transform.TransformPoint(local);
+            return true;
         }
     }
 }

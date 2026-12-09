@@ -135,6 +135,16 @@ MonoBehaviour:
   rateRange: {x: 0.6, y: 1.4}
   stopSpeed: 0.15
   idleDelay: 0.08
+  idleLightPixel: {x: 213, y: 342}
+  walkLightPixels:
+  - {x: 203, y: 338}
+  - {x: 206, y: 342}
+  - {x: 212, y: 342}
+  - {x: 217, y: 341}
+  - {x: 220, y: 344}
+  - {x: 217, y: 347}
+  - {x: 211, y: 343}
+  - {x: 205, y: 337}
 --- !u!1 &5228175387197892964
 GameObject:
   m_ObjectHideFlags: 0
@@ -381,6 +391,8 @@ MonoBehaviour:
   style: 0
   lanternOffset: {x: -0.38, y: 0.9, z: 0.25}
   facingSprite: {fileID: 0}
+  stickToSpriteFlashlight: 1
+  flashlightForward: 0.15
   lanternPower: 3
   lanternRange: 1.4
   bounceStrength: 0.05

@@ -5043,15 +5043,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_Range
-      value: 7.0473824
+      value: 6.2743587
       objectReference: {fileID: 0}
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_SpotAngle
-      value: 85.85994
+      value: 99.81726
       objectReference: {fileID: 0}
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_InnerSpotAngle
-      value: 80.70834
+      value: 93.828224
       objectReference: {fileID: 0}
     - target: {fileID: 5572681702643692786, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_LocalPosition.x
@@ -14737,6 +14737,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
+      propertyPath: m_Range
+      value: 7.0473824
+      objectReference: {fileID: 0}
+    - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
+      propertyPath: m_SpotAngle
+      value: 85.85994
+      objectReference: {fileID: 0}
+    - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
+      propertyPath: m_InnerSpotAngle
+      value: 80.70834
+      objectReference: {fileID: 0}
     - target: {fileID: 7276680568154520825, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_Name
       value: WallLight
@@ -14751,7 +14763,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8961629321241684257, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 10.12
+      value: 8.09
       objectReference: {fileID: 0}
     - target: {fileID: 8961629321241684257, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_LocalRotation.w
@@ -17102,15 +17114,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_Range
-      value: 6.2743587
+      value: 5.928777
       objectReference: {fileID: 0}
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_SpotAngle
-      value: 99.81726
+      value: 108.115776
       objectReference: {fileID: 0}
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_InnerSpotAngle
-      value: 93.828224
+      value: 101.62883
       objectReference: {fileID: 0}
     - target: {fileID: 5572681702643692786, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_LocalPosition.x
@@ -20371,15 +20383,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_Range
-      value: 6.2743587
+      value: 6.2906785
       objectReference: {fileID: 0}
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_SpotAngle
-      value: 99.81726
+      value: 99.46477
       objectReference: {fileID: 0}
     - target: {fileID: 2929894937148354543, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_InnerSpotAngle
-      value: 93.828224
+      value: 93.49688
       objectReference: {fileID: 0}
     - target: {fileID: 5572681702643692786, guid: a69e5064960e0b646ae2d98379407065, type: 3}
       propertyPath: m_LocalPosition.x

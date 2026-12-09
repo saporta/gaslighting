@@ -6,6 +6,7 @@ namespace Gaslighting
     /// The light the character carries. Keeps the point light and the fog revealer in sync with one radius (X).
     /// </summary>
     [DisallowMultipleComponent]
+    [DefaultExecutionOrder(100)] // after the player has moved and the sprite frame has changed: no lag
     public class CharacterLight : MonoBehaviour
     {
         [Header("Light (radius X)")]
@@ -37,6 +38,11 @@ namespace Gaslighting
         public Vector3 lanternOffset = new(-0.38f, 0.9f, 0.25f);
         [Tooltip("Mirror the lantern's x offset when this sprite is flipped (the character turned around).")]
         public SpriteRenderer facingSprite;
+        [Tooltip("Lock the light to the flashlight drawn in the sprite (follows every frame, no dangling). " +
+                 "Falls back to Lantern Offset when there is no SpriteWalkCycle.")]
+        public bool stickToSpriteFlashlight = true;
+        [Tooltip("How far in front of the sprite (toward the camera) the light sits, so the sprite doesn't block it (m).")]
+        public float flashlightForward = 0.15f;
         [Tooltip("Lantern brightness multiplier (it is brighter close by and falls off with distance).")]
         [Min(0f)] public float lanternPower = 3f;
         [Tooltip("Light range as a multiple of the radius.")]
@@ -92,6 +98,7 @@ namespace Gaslighting
         Light _bounce;
         LightGlow _glow;
         float _side = 1f;
+        SpriteWalkCycle _walkCycle;
 
         void Awake()
         {
@@ -100,6 +107,7 @@ namespace Gaslighting
             if (bounceStrength > 0f) _bounce = LightFx.EnsureChild<Light>(transform, "BounceLight (runtime)");
             if (glowStrength > 0f) _glow = LightFx.EnsureChild<LightGlow>(transform, "LightGlow (runtime)");
             if (!facingSprite) facingSprite = GetComponentInChildren<SpriteRenderer>();
+            _walkCycle = GetComponentInChildren<SpriteWalkCycle>();
         }
 
         void Update()
@@ -221,6 +229,11 @@ namespace Gaslighting
         /// <summary>World position of the lantern (hand height, beside the character, swaying).</summary>
         public Vector3 LanternPosition(Vector3 center)
         {
+            if (stickToSpriteFlashlight && Application.isPlaying && _walkCycle && _walkCycle.TryGetLightAnchor(out var anchor))
+            {
+                var c = Camera.main;
+                return anchor - (c ? c.transform.forward : Vector3.forward) * flashlightForward;
+            }
             var cam = Camera.main;
             Vector3 right = cam ? cam.transform.right : Vector3.right;
             Vector3 toCam = cam ? -cam.transform.forward : Vector3.back;
