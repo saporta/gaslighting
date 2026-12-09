@@ -10,6 +10,7 @@ namespace Gaslighting
     {
         public static void Draw(Vector3 worldPos, string text)
         {
+            if (GameInput.Blocked) return;
             if (Event.current != null && Event.current.type != EventType.Repaint) return;
             PromptUI.Request(worldPos, text);
         }

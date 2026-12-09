@@ -8,9 +8,16 @@ namespace Gaslighting
     /// <summary>Tiny input wrapper: WASD / arrows / left stick to move, E / gamepad South to interact, mouse wheel to zoom.</summary>
     public static class GameInput
     {
+        /// <summary>True while a full-screen UI (e.g. the name tag) is open: movement, interact and zoom read as idle.</summary>
+        public static bool Blocked { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Blocked = false;
+
         public static Vector2 Move()
         {
             Vector2 v = Vector2.zero;
+            if (Blocked) return v;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
             if (kb != null)
@@ -30,7 +37,7 @@ namespace Gaslighting
 
         public static bool InteractPressed()
         {
-            if (LampCutscene.Playing) return false; // no interacting during cutscenes
+            if (Blocked || LampCutscene.Playing) return false; // no interacting during cutscenes / full-screen UI
 #if ENABLE_INPUT_SYSTEM
             return (Keyboard.current != null && Keyboard.current.eKey.wasPressedThisFrame)
                 || (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
@@ -42,6 +49,7 @@ namespace Gaslighting
         /// <summary>-1 zoom in, +1 zoom out, 0 none.</summary>
         public static float ZoomDelta()
         {
+            if (Blocked) return 0f;
 #if ENABLE_INPUT_SYSTEM
             float y = Mouse.current != null ? Mouse.current.scroll.ReadValue().y : 0f;
 #else
