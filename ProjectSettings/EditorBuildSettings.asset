@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Gaslighting/Scenes/MainMenu.unity
+    guid: 9c94be12feff6402ebedc5553fbdb52b
+  - enabled: 1
     path: Assets/Gaslighting/Scenes/CityLevels.unity
     guid: d3d1b86937514e24eafc55f170e93383
   - enabled: 1
