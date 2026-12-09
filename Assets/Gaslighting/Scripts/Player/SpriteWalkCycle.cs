@@ -12,6 +12,10 @@ namespace Gaslighting
     public class SpriteWalkCycle : MonoBehaviour
     {
         public Sprite idle;
+        [Tooltip("Breathing loop shown while standing still (empty = the single Idle sprite).")]
+        public Sprite[] idleFrames;
+        [Tooltip("Idle loop speed (the art is timed at 8 fps = 1 s per breath).")]
+        public float idleFramesPerSecond = 8f;
         [Tooltip("Walk frames in order (one loop).")]
         public Sprite[] walkFrames;
         [Tooltip("Frames per second at the reference speed (the art is timed at 8 fps = 1 s per loop).")]
@@ -28,6 +32,12 @@ namespace Gaslighting
         [Header("Flashlight anchor (pixels in the frame, from the top-left)")]
         [Tooltip("Where the flashlight lens is in the idle sprite.")]
         public Vector2 idleLightPixel = new(213f, 342f);
+        [Tooltip("Where the flashlight lens is in each breathing idle frame (same order as Idle Frames).")]
+        public Vector2[] idleLightPixels =
+        {
+            new(213f, 342f), new(213f, 341.5f), new(214f, 341f), new(215.5f, 340.5f),
+            new(216.5f, 340f), new(216.5f, 340.5f), new(215.5f, 341f), new(214f, 342f),
+        };
         [Tooltip("Where the flashlight lens is in each walk frame (same order as Walk Frames).")]
         public Vector2[] walkLightPixels =
         {
@@ -38,7 +48,7 @@ namespace Gaslighting
         [Header("Footsteps")]
         [Tooltip("Step sound (empty = the game's default).")]
         public AudioClip footstep;
-        [Range(0f, 1f)] public float footstepVolume = 0.45f;
+        [Range(0f, 1f)] public float footstepVolume = 0.225f;
         [Tooltip("Walk frames where a foot hits the ground (two per loop).")]
         public int[] footContactFrames = { 0, 4 };
         [Range(0f, 0.3f)] public float footstepPitchJitter = 0.08f;
@@ -46,6 +56,8 @@ namespace Gaslighting
         SpriteRenderer _sr;
         AudioSource _steps;
         int _frame = -1; // -1 = idle
+        int _idleFrame = -1;
+        float _idlePhase;
         Vector3 _lastPos;
         float _phase, _speed, _stillTime;
 
@@ -53,7 +65,7 @@ namespace Gaslighting
         {
             _sr = GetComponent<SpriteRenderer>();
             _lastPos = transform.position;
-            if (idle) _sr.sprite = idle;
+            ShowIdle(0f);
         }
 
         void Update()
@@ -81,6 +93,8 @@ namespace Gaslighting
                 int frame = Mathf.Min((int)_phase, walkFrames.Length - 1);
                 if (frame != _frame && System.Array.IndexOf(footContactFrames, frame) >= 0) PlayStep();
                 _frame = frame;
+                _idleFrame = -1;
+                _idlePhase = 0f;
                 var f = walkFrames[_frame];
                 if (f) _sr.sprite = f;
             }
@@ -89,8 +103,21 @@ namespace Gaslighting
                 // Start the next walk on a contact pose rather than mid-stride.
                 _phase = 0f;
                 _frame = -1;
-                if (idle) _sr.sprite = idle;
+                ShowIdle(dt);
             }
+        }
+
+        void ShowIdle(float dt)
+        {
+            if (idleFrames != null && idleFrames.Length > 0)
+            {
+                _idlePhase = Mathf.Repeat(_idlePhase + idleFramesPerSecond * dt, idleFrames.Length);
+                _idleFrame = Mathf.Min((int)_idlePhase, idleFrames.Length - 1);
+                var f = idleFrames[_idleFrame];
+                if (f) { _sr.sprite = f; return; }
+            }
+            _idleFrame = -1;
+            if (idle) _sr.sprite = idle;
         }
     
         void PlayStep()
@@ -114,7 +141,9 @@ namespace Gaslighting
             var sprite = _sr ? _sr.sprite : null;
             if (!sprite) return false;
             Vector2 px = _frame >= 0 && walkLightPixels != null && _frame < walkLightPixels.Length
-                ? walkLightPixels[_frame] : idleLightPixel;
+                ? walkLightPixels[_frame]
+                : _idleFrame >= 0 && idleLightPixels != null && _idleFrame < idleLightPixels.Length
+                    ? idleLightPixels[_idleFrame] : idleLightPixel;
             Rect rect = sprite.rect;
             float ppu = sprite.pixelsPerUnit;
             // Pixel from the top-left -> offset from the sprite pivot (pivot is in pixels from the bottom-left).

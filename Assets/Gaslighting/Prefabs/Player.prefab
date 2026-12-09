@@ -121,6 +121,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gaslighting.SpriteWalkCycle
   idle: {fileID: 21300000, guid: 11f1bca056fd4e1ebf94495135a1a95c, type: 3}
+  idleFrames:
+  - {fileID: 1079597964928774673, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 3475178428240622210, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 2300998144167115406, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 1787936682745053872, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 2975920455924245573, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 546861758022911465, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 2746789490492766776, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  - {fileID: 1198543698683918612, guid: c6e7b0944569481aa52ec850be32f226, type: 3}
+  idleFramesPerSecond: 8
   walkFrames:
   - {fileID: 2519061918167140881, guid: e729083872ac4dc6917e6d337558853f, type: 3}
   - {fileID: 8108749665894785131, guid: e729083872ac4dc6917e6d337558853f, type: 3}
@@ -146,7 +156,7 @@ MonoBehaviour:
   - {x: 211, y: 343}
   - {x: 205, y: 337}
   footstep: {fileID: 0}
-  footstepVolume: 0.45
+  footstepVolume: 0.225
   footContactFrames: 0000000004000000
   footstepPitchJitter: 0.08
 --- !u!1 &5228175387197892964

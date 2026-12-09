@@ -34,9 +34,11 @@ Material:
     - _Flicker: 0.05
     - _Gamma: 1
     - _GrainClumping: 0.45
+    - _PixelGrain: 1
+    - _PixelSize: 2
     - _GrainFps: 18
-    - _GrainInLight: 0.2
-    - _GrainIntensity: 0.045
+    - _GrainInLight: 0.35
+    - _GrainIntensity: 0.08
     - _GrainLightEnd: 0.55
     - _GrainLightStart: 0.12
     - _GrainSize: 1.6

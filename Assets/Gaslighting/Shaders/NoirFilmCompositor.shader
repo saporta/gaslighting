@@ -18,6 +18,10 @@ Shader "Gaslighting/NoirFilmCompositor"
         _ClarityRadius ("Local Contrast Radius (pixels)", Range(2, 40)) = 14
         _ClarityInDark ("Local Contrast Bias To Darks", Range(0, 1)) = 0.6
 
+        [Header(Pixelation)]
+        _PixelSize ("Pixel Size (screen pixels at 1080p, 1 = off)", Range(1, 8)) = 2
+        _PixelGrain ("Grain Follows Pixels (0 = fine grain on top)", Range(0, 1)) = 1
+
         [Header(Film Grain)]
         _GrainIntensity ("Grain Intensity", Range(0, 0.3)) = 0.01
         _GrainSize ("Grain Size (pixels)", Range(0.5, 4)) = 1.2
@@ -49,6 +53,8 @@ Shader "Gaslighting/NoirFilmCompositor"
             #include "Packages/com.unity.render-pipelines.core/Runtime/Utilities/Blit.hlsl"
 
             float _Saturation;
+            float _PixelSize;
+            float _PixelGrain;
             float _GaslightingSaturationBoost; // global, set by cutscenes (not a material property)
             float _Contrast;
             float _ContrastPivot;
@@ -114,7 +120,15 @@ Shader "Gaslighting/NoirFilmCompositor"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 float2 uv = input.texcoord;
-                float3 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv).rgb;
+
+                // Pixelation: snap to blocks of _PixelSize pixels (scaled to the screen height, so it looks the
+                // same at any resolution) and read each block's centre.
+                float block = max(1.0, round(_PixelSize * _ScreenParams.y / 1080.0));
+                float2 pixel = uv * _ScreenParams.xy;
+                float2 blockPixel = (floor(pixel / block) + 0.5) * block;
+                float2 screenUv = uv;
+                if (block > 1.0) uv = blockPixel / _ScreenParams.xy;
+                float3 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, uv).rgb;
 
                 // Black & white.
                 float lum = dot(col, float3(0.2126, 0.7152, 0.0722));
@@ -149,7 +163,7 @@ Shader "Gaslighting/NoirFilmCompositor"
                 // darks, and fades out where the image is lit.
                 float display = pow(saturate(lum), 1.0 / 2.2);
                 float lightFade = lerp(1.0, _GrainInLight, smoothstep(_GrainLightStart, max(_GrainLightEnd, _GrainLightStart + 0.01), display));
-                float n = FilmGrain(uv * _ScreenParams.xy, frame);
+                float n = FilmGrain(lerp(pixel, floor(pixel / block) * block, _PixelGrain), frame);
                 display += n * _GrainIntensity * lightFade;
                 lum = pow(saturate(display), 2.2);
 
@@ -157,7 +171,7 @@ Shader "Gaslighting/NoirFilmCompositor"
                 lum *= 1.0 + (Hash12(float2(frame, 3.1)) - 0.5) * 2.0 * _Flicker;
 
                 // Vignette.
-                float2 d = uv - 0.5;
+                float2 d = screenUv - 0.5;
                 lum *= saturate(1.0 - dot(d, d) * _Vignette * 1.6);
 
                 lum = saturate(lum);

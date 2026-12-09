@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NameTagSettings
   m_EditorClassIdentifier: Assembly-CSharp::Gaslighting.NameTagSettings
   showOnGameStart: 1
-  photo: {fileID: 21300000, guid: 18eeb7dfba9c4c98ae0bf69e07d693ae, type: 3}
+  photo: {fileID: 21300000, guid: f59723c266d706d469a23bee315fcee5, type: 3}
   role: Electrician
   company: 'Services provided
 
