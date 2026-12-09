@@ -91,6 +91,10 @@ namespace Gaslighting
         public Renderer bulbRenderer;
         public FogRevealer fogRevealer;
 
+        [Header("Camera Zoom")]
+        [Tooltip("Zoom the camera when the player switches this light on.")]
+        public CameraZoomChange cameraZoom = new();
+
         [Header("Audio (empty clips use the game's default sounds)")]
         public AudioSource audioSource;
         [Tooltip("Clicks while the lamp sputters on.")]
@@ -179,7 +183,11 @@ namespace Gaslighting
                 Toggle();
                 var tc = toggleClip ? toggleClip : GameAudio.LightSwitch;
                 if (audioSource && tc) audioSource.PlayOneShot(tc, toggleVolume);
-                if (IsOn) PlayerSwitchedOn?.Invoke(this);
+                if (IsOn)
+                {
+                    cameraZoom.Apply();
+                    PlayerSwitchedOn?.Invoke(this);
+                }
             }
 
             if (idleFlicker && IsOn && _routine == null && Random.value < idleFlickerChancePerSecond * Time.deltaTime)

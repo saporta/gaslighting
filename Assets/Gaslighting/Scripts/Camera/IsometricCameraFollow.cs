@@ -26,15 +26,23 @@ namespace Gaslighting
         [Header("Follow")]
         public float followSmoothTime = 0.15f;
 
-        [Header("Zoom (mouse wheel)")]
-        public bool allowZoom = true;
-        public float minSize = 5f;
-        public float maxSize = 16f;
+        [Header("Zoom levels (camera size: smaller = closer)")]
+        public float fullyInSize = 5f;
+        public float midSize = 10.5f;
+        public float fullyOutSize = 16f;
+        [Tooltip("Zoom the game starts at.")]
+        public ZoomLevel startZoom = ZoomLevel.FullyIn;
+
+        [Header("Zoom")]
+        [Tooltip("Mouse-wheel zoom (off: zoom only changes through doors, lamps and switches set to change it).")]
+        public bool allowScrollZoom = false;
+        public float minSize = 3f;
+        public float maxSize = 30f;
         public float zoomStep = 1f;
-        public float zoomLerpSpeed = 8f;
 
         Vector3 _velocity;
-        float _targetSize;
+        float _zoomFrom, _zoomTo, _zoomStart, _zoomDuration;
+        bool _zooming;
         bool _hasOverride;
         Vector3 _overrideFocus;
         float _overrideSmoothTime = -1f;
@@ -45,18 +53,25 @@ namespace Gaslighting
         void Awake()
         {
             if (!cam) cam = GetComponentInChildren<Camera>();
-            _targetSize = orthographicSize;
+            if (startZoom != ZoomLevel.Custom && Application.isPlaying) orthographicSize = SizeFor(startZoom);
+            _zoomTo = orthographicSize;
             ApplyLens();
             SnapToTarget();
         }
 
         void LateUpdate()
         {
-            if (allowZoom)
+            if (allowScrollZoom)
             {
                 float z = GameInput.ZoomDelta();
-                if (z != 0f) _targetSize = Mathf.Clamp(_targetSize + z * zoomStep, minSize, maxSize);
-                orthographicSize = Mathf.Lerp(orthographicSize, _targetSize, 1f - Mathf.Exp(-zoomLerpSpeed * Time.deltaTime));
+                if (z != 0f) ZoomTo(_zoomTo + z * zoomStep, 0.25f);
+            }
+            if (_zooming)
+            {
+                float k = _zoomDuration > 0f ? Mathf.Clamp01((Time.time - _zoomStart) / _zoomDuration) : 1f;
+                k = k * k * k * (k * (k * 6f - 15f) + 10f); // smootherstep: eases in and out
+                orthographicSize = Mathf.Lerp(_zoomFrom, _zoomTo, k);
+                if (k >= 1f) _zooming = false;
             }
             ApplyLens();
 
@@ -65,6 +80,36 @@ namespace Gaslighting
             float smooth = Time.time < _overrideSmoothUntil ? _overrideSmoothTime : followSmoothTime;
             transform.position = Vector3.SmoothDamp(transform.position, DesiredPosition(), ref _velocity, smooth);
         }
+
+        /// <summary>Smoothly change the zoom (camera size: smaller = closer) over <paramref name="seconds"/>.</summary>
+        public void ZoomTo(float size, float seconds = 1.5f)
+        {
+            size = Mathf.Clamp(size, minSize, maxSize);
+            _zoomFrom = orthographicSize;
+            _zoomTo = size;
+            _zoomStart = Time.time;
+            _zoomDuration = Mathf.Max(0f, seconds);
+            _zooming = true;
+            if (_zoomDuration <= 0f)
+            {
+                orthographicSize = size;
+                _zooming = false;
+                ApplyLens();
+            }
+        }
+
+        public float SizeFor(ZoomLevel level) => level switch
+        {
+            ZoomLevel.FullyIn => fullyInSize,
+            ZoomLevel.Mid => midSize,
+            ZoomLevel.FullyOut => fullyOutSize,
+            _ => orthographicSize,
+        };
+
+        public void ZoomTo(ZoomLevel level, float seconds = 1.5f) => ZoomTo(SizeFor(level), seconds);
+
+        /// <summary>The zoom the camera is at or heading to.</summary>
+        public float TargetZoom => _zooming ? _zoomTo : orthographicSize;
 
         /// <summary>The point the camera is looking at right now (player, or the cutscene focus).</summary>
         public Vector3 CurrentFocus => transform.position + Rotation * Vector3.forward * distance;

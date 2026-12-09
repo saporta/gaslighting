@@ -36,14 +36,15 @@ Material:
     - PixelSnap: 0
     - _Detail: 1.2
     - _DetailBlur: 2
+    - _EnableExternalAlpha: 0
     - _Exposure: 0.85
     - _Gamma: 1.1
     - _Knee: 0.45
     - _WhitePoint: 0.78
-    - _EnableExternalAlpha: 0
     - _ZWrite: 0
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _Flip: {r: 1, g: 1, b: 1, a: 1}
     - _RendererColor: {r: 1, g: 1, b: 1, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

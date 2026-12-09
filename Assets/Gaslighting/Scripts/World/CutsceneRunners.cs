@@ -52,7 +52,27 @@ namespace Gaslighting
         [Tooltip("Searchlight that lights them (defaults to the cutscene's lamp).")]
         public StreetLamp litBy;
 
+        [Header("Tank (rolls in after the crowd)")]
+        [Tooltip("Built by Tools > Gaslighting > Add Tank To final_light (open scene). Empty = no tank.")]
+        public GameObject tankPrefab;
+        [Tooltip("Seconds after the first runners appear before the tank rolls in.")]
+        public float tankDelay = 3.5f;
+        public float tankSpeed = 2.4f;
+        [Tooltip("Tank length (m); used to keep it fully in the dark at the ends of its run.")]
+        public float tankLength = 7.6f;
+        [Tooltip("No more runners once the tank is coming, so nobody runs through it.")]
+        public bool runnersStopForTank = true;
+
         readonly List<Runner> _runners = new();
+
+        GameObject _tank;
+        Renderer[] _tankParts;
+        Transform _turret;
+        readonly List<Transform> _wheels = new();
+        Vector3 _tankFrom, _tankTo;
+        float _tankTravel, _tankLen;
+        MaterialPropertyBlock _mpb;
+        static readonly int ID_Cutoff = Shader.PropertyToID("_Cutoff");
 
         class Runner
         {
@@ -80,7 +100,104 @@ namespace Gaslighting
             Clear();
         }
 
-        void OnStarted(LampCutscene cs) => StartCoroutine(Spawn(cs.duration * spawnFraction));
+        void OnStarted(LampCutscene cs)
+        {
+            float window = cs.duration * spawnFraction;
+            if (tankPrefab)
+            {
+                if (runnersStopForTank) window = Mathf.Min(window, firstDelay + tankDelay - 0.3f);
+                StartCoroutine(TankRoutine());
+            }
+            StartCoroutine(Spawn(window));
+        }
+
+        IEnumerator TankRoutine()
+        {
+            yield return new WaitForSeconds(firstDelay + tankDelay);
+            if (!startPoint || !endPoint) yield break;
+            Vector3 from = startPoint.position, to = endPoint.position;
+            if (TryGetSpot(out Vector3 spot, out float spotR))
+            {
+                // Only the stretch around the light, with room for the whole hull to start and end in the dark.
+                Vector3 dir = Flat(to - from).normalized;
+                float len = Vector3.Distance(from, to);
+                float s0 = Mathf.Clamp(Vector3.Dot(spot - from, dir), 0f, len);
+                float reach = spotR * lightFade.y + tankLength * 0.5f + 0.5f;
+                Vector3 f0 = from;
+                from = f0 + dir * Mathf.Max(0f, s0 - reach);
+                to = f0 + dir * Mathf.Min(len, s0 + reach);
+                from.y = to.y = spot.y;
+            }
+            _tankFrom = from;
+            _tankTo = to;
+            _tankLen = Vector3.Distance(from, to);
+            _tankTravel = 0f;
+
+            _tank = Instantiate(tankPrefab, from, Quaternion.LookRotation(Flat(to - from).normalized, Vector3.up), transform);
+            _tank.name = "Tank (cutscene)";
+            _tankParts = _tank.GetComponentsInChildren<Renderer>();
+            _turret = FindDeep(_tank.transform, "Turret");
+            _wheels.Clear();
+            foreach (var t in _tank.GetComponentsInChildren<Transform>())
+                if (t.name.StartsWith("Wheel")) _wheels.Add(t);
+            UpdateTank(0f);
+        }
+
+        void UpdateTank(float dt)
+        {
+            if (!_tank) return;
+            _tankTravel += tankSpeed * dt;
+            float k = _tankLen > 0.01f ? _tankTravel / _tankLen : 1f;
+            if (k >= 1f)
+            {
+                Destroy(_tank);
+                _tank = null;
+                return;
+            }
+
+            // Heavy and slow: a little pitch and sway as it grinds along.
+            float time = Time.time;
+            Vector3 pos = Vector3.Lerp(_tankFrom, _tankTo, k) + Vector3.up * (Mathf.Sin(time * 9f) * 0.012f);
+            Quaternion rot = Quaternion.LookRotation(Flat(_tankTo - _tankFrom).normalized, Vector3.up)
+                             * Quaternion.Euler(Mathf.Sin(time * 2.3f) * 0.6f, 0f, Mathf.Sin(time * 3.1f) * 0.4f);
+            _tank.transform.SetPositionAndRotation(pos, rot);
+            if (_turret) _turret.localRotation = Quaternion.Euler(0f, Mathf.Sin(time * 0.45f) * 9f, 0f);
+            foreach (var w in _wheels) w.Rotate(tankSpeed * dt / 0.42f * Mathf.Rad2Deg, 0f, 0f, Space.Self);
+
+            // Each part dissolves in/out on its own as it enters/leaves the beam (the front shows first).
+            bool hasSpot = TryGetSpot(out Vector3 spot, out float spotR);
+            var lamp = Lamp;
+            float lampOn = lamp ? Mathf.Clamp01(lamp.Brightness) : 0f;
+            _mpb ??= new MaterialPropertyBlock();
+            foreach (var r in _tankParts)
+            {
+                if (!r) continue;
+                float lit = hasSpot ? LightAt(r.bounds.center, spot, spotR) * lampOn : 1f;
+                r.GetPropertyBlock(_mpb);
+                _mpb.SetFloat(ID_Cutoff, 1f - lit);
+                r.SetPropertyBlock(_mpb);
+                r.enabled = lit > 0.001f;
+            }
+        }
+
+        float LightAt(Vector3 p, Vector3 spot, float spotR)
+        {
+            Vector3 d = p - spot; d.y = 0f;
+            return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(lightFade.x, lightFade.y, d.magnitude / spotR));
+        }
+
+        static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
+
+        static Transform FindDeep(Transform t, string name)
+        {
+            if (t.name == name) return t;
+            foreach (Transform c in t)
+            {
+                var f = FindDeep(c, name);
+                if (f) return f;
+            }
+            return null;
+        }
 
         IEnumerator Spawn(float window)
         {
@@ -156,8 +273,9 @@ namespace Gaslighting
 
         void Update()
         {
-            if (_runners.Count == 0) return;
             float dt = Time.deltaTime;
+            UpdateTank(dt);
+            if (_runners.Count == 0) return;
             bool hasSpot = TryGetSpot(out Vector3 spot, out float spotR);
             StreetLamp lamp = Lamp;
             float lampOn = lamp ? Mathf.Clamp01(lamp.Brightness) : 0f;
@@ -216,6 +334,8 @@ namespace Gaslighting
 
         void Clear()
         {
+            if (_tank) Destroy(_tank);
+            _tank = null;
             foreach (var r in _runners) if (r.t) Destroy(r.t.gameObject);
             _runners.Clear();
         }

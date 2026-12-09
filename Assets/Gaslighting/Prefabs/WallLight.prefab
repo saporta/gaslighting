@@ -735,6 +735,11 @@ MonoBehaviour:
   fogRevealer: {fileID: 8176540031648129007}
   audioSource: {fileID: 5871885938195678921}
   flickerClip: {fileID: 0}
+  toggleClip: {fileID: 0}
+  toggleVolume: 0.8
+  buzzClip: {fileID: 0}
+  buzzVolume: 0.12
+  buzzDistance: 9
   onTurnedOn:
     m_PersistentCalls:
       m_Calls: []

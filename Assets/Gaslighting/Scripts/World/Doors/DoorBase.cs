@@ -57,6 +57,10 @@ namespace Gaslighting
         [Tooltip("Seconds the door stays open after the player went through before it swings shut.")]
         public float closeDelay = 1.2f;
 
+        [Header("Camera Zoom")]
+        [Tooltip("Zoom the camera when the player comes out on the other side of this door.")]
+        public CameraZoomChange cameraZoom = new();
+
         [Header("Transition")]
         public float fadeOutTime = 0.2f;
         public float fadeInTime = 0.3f;
@@ -219,6 +223,7 @@ namespace Gaslighting
             PlayerInside = false;
 
             var cam = FindFirstObjectByType<IsometricCameraFollow>();
+            cameraZoom.Apply(instant: true); // the screen is black: you come out the other side already zoomed
             if (cam) cam.SnapToTarget();
             dest.OnArrive(player);
             dest.ShowOpenThenClose();   // the door you come out of is seen swinging shut behind you
