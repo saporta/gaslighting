@@ -39214,7 +39214,7 @@ MonoBehaviour:
   ambienceFadeIn: 1.5
   ambienceFadeOut: 2
   ambienceStartTime: 0
-  duration: 15
+  duration: 12
   playOnce: 1
   loadSceneAfter: MainMenu
   endFadeTime: 2
@@ -41972,7 +41972,10 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 3599718984437935230, guid: 136791a7eb7dd72428a76616ebdc15a2, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1960442948}
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 5439794620600174862, guid: 136791a7eb7dd72428a76616ebdc15a2, type: 3}
       insertIndex: -1
@@ -106530,6 +106533,64 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1959434996}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1960442947
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1960442948}
+  - component: {fileID: 1960442949}
+  m_Layer: 0
+  m_Name: KidAnimation
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1960442948
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960442947}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.38268343, z: -0, w: 0.92387956}
+  m_LocalPosition: {x: 1.5999998, y: 0, z: 0.00000020861626}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2090638146}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1960442949
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1960442947}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5603445af5b4d0a4b982f08daeb9ac38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gaslighting.CutsceneFlipbook
+  cutscene: {fileID: 2090638149}
+  atlas: {fileID: 2800000, guid: d3fd9f3ae3ff8f54aa7383ecb1b19863, type: 3}
+  columns: 8
+  rows: 5
+  frameCount: 37
+  framesPerSecond: 12.5
+  frameSize: {x: 5.505, y: 2.895}
+  pivot: {x: 0.157, y: 0.032}
+  liftTowardCamera: 0.05
+  startDelay: 1
+  fadeIn: 0.3
+  fadeOut: 0.3
+  tint: {r: 0.92, g: 0.92, b: 0.92, a: 1}
+  material: {fileID: 2100000, guid: d74f9717860a39845911956f4a00a7ed, type: 2}
 --- !u!1 &1962559994
 GameObject:
   m_ObjectHideFlags: 0
@@ -112714,7 +112775,7 @@ MonoBehaviour:
   ambienceFadeIn: 1.5
   ambienceFadeOut: 2
   ambienceStartTime: 0
-  duration: 15
+  duration: 6
   playOnce: 1
   loadSceneAfter: 
   endFadeTime: 2

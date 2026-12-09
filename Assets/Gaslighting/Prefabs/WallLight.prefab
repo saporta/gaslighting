@@ -733,6 +733,11 @@ MonoBehaviour:
   lampLight: {fileID: 2929894937148354543}
   bulbRenderer: {fileID: 5592668936615695280}
   fogRevealer: {fileID: 8176540031648129007}
+  cameraZoom:
+    changeZoom: 0
+    level: 3
+    size: 9
+    seconds: 1.5
   audioSource: {fileID: 5871885938195678921}
   flickerClip: {fileID: 0}
   toggleClip: {fileID: 0}
