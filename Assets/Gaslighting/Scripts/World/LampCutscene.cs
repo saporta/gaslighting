@@ -43,6 +43,13 @@ namespace Gaslighting
         public float duration = 15f;
         public bool playOnce = true;
 
+        [Header("Ending")]
+        [Tooltip("If set, the screen fades to black after the cutscene and this scene is loaded (e.g. MainMenu) " +
+                 "instead of handing control back. Must be in Build Settings.")]
+        public string loadSceneAfter = "";
+        [Tooltip("Seconds of the fade to black before the scene loads.")]
+        public float endFadeTime = 2f;
+
         [Header("Events (hook the animation here)")]
         public UnityEvent onCutsceneStart;
         public UnityEvent onCutsceneEnd;
@@ -126,6 +133,19 @@ namespace Gaslighting
             StartCoroutine(FadeSaturation(saturation, saturationFadeTime));
             yield return new WaitForSeconds(duration);
             onCutsceneEnd?.Invoke();
+
+            if (!string.IsNullOrEmpty(loadSceneAfter))
+            {
+                // Final scene: fade to black and leave; the player stays locked until the scene changes.
+                ScreenFade.FadeTo(1f, endFadeTime);
+                yield return new WaitForSecondsRealtime(endFadeTime + 0.3f);
+                SetSaturation(0f);
+                Playing = false;
+                KeyInventory.Clear(); // a fresh run starts with empty pockets
+                UnityEngine.SceneManagement.SceneManager.LoadScene(loadSceneAfter);
+                yield break;
+            }
+
             StartCoroutine(FadeSaturation(0f, saturationFadeTime));
 
             if (cam) cam.ClearFocusOverride(cameraMoveTime);

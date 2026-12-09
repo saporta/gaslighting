@@ -46,6 +46,7 @@ namespace Gaslighting.EditorTools
             cs.framing = framing;
             cs.screenShift = shift;
             cs.duration = 15f;
+            if (name == "final_light") cs.loadSceneAfter = "MainMenu"; // the game ends here
             PrefabUtility.RecordPrefabInstancePropertyModifications(cs);
             Debug.Log($"Gaslighting: '{name}' -> LampCutscene ({framing}, shift {shift}).", lamp);
             return 1;

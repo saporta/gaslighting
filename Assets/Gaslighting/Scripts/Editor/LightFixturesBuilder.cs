@@ -194,6 +194,7 @@ namespace Gaslighting.EditorTools
             cs.screenShift = Vector2.zero;
             cs.duration = duration;
             cs.saturation = saturation;
+            cs.loadSceneAfter = oldCutscene ? oldCutscene.loadSceneAfter : "MainMenu";
 
             // A lamp that is a prefab instance is unpacked first so it can be removed.
             var instanceRoot = PrefabUtility.GetOutermostPrefabInstanceRoot(oldRoot);
