@@ -141,7 +141,7 @@ namespace Gaslighting
             Parse(text, out var key, out var label);
 
             float s = Scale;
-            float line = Mathf.Max(1.5f, 1f * s);
+            float line = HudUi.LineWidth(Mathf.Max(1.5f, 1f * s));
             int font = Mathf.RoundToInt(HudUi.FigmaFontSize * s);
             float box = 45f * s;
             float labelW = Mathf.Max(200f * s, HudUi.Measure(label, font, out _) + 36f * s);

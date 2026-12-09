@@ -132,6 +132,16 @@ namespace Gaslighting
             return w;
         }
 
+        /// <summary>
+        /// Line thickness in canvas units: the Figma width, but never thinner than ~1.2 real screen pixels so 1px
+        /// strokes don't break up into dashes when the game window is small.
+        /// </summary>
+        public static float LineWidth(float figma = 1.5f)
+        {
+            float scale = Mathf.Sqrt((Screen.width / 1920f) * (Screen.height / 1080f)); // CanvasScaler, match 0.5
+            return Mathf.Max(figma, 1.2f / Mathf.Max(0.05f, scale));
+        }
+
         public static float EaseInOut(float x)
         {
             x = Mathf.Clamp01(x);
