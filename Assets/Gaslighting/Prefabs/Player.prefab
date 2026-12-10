@@ -146,6 +146,15 @@ MonoBehaviour:
   stopSpeed: 0.15
   idleDelay: 0.08
   idleLightPixel: {x: 213, y: 342}
+  idleLightPixels:
+  - {x: 213, y: 342}
+  - {x: 213, y: 341.5}
+  - {x: 214, y: 341}
+  - {x: 215.5, y: 340.5}
+  - {x: 216.5, y: 340}
+  - {x: 216.5, y: 340.5}
+  - {x: 215.5, y: 341}
+  - {x: 214, y: 342}
   walkLightPixels:
   - {x: 203, y: 338}
   - {x: 206, y: 342}
