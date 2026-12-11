@@ -6,7 +6,8 @@ namespace Gaslighting.EditorTools
 {
     /// <summary>
     /// Lets tools outside Unity start a Windows build: create the file &lt;project&gt;/build/request-build and the
-    /// editor runs Tools > Gaslighting > Build Windows on its next update (only while not in Play mode).
+    /// editor builds on its next update (only while not in Play mode). The file's text picks the platform:
+    /// empty or "win" = Windows, "mac" = macOS, "all" = both (each zipped for itch.io).
     /// The result is written to build/last-build.txt as usual.
     /// </summary>
     [InitializeOnLoad]
@@ -24,9 +25,15 @@ namespace Gaslighting.EditorTools
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || BuildPipeline.isBuildingPlayer) return;
             if (!File.Exists(RequestFile)) return;
 
+            string what = File.ReadAllText(RequestFile).Trim().ToLowerInvariant();
             File.Delete(RequestFile);
-            Debug.Log("Gaslighting: build requested from outside the editor.");
-            EditorApplication.delayCall += GaslightingBuild.BuildWindows;
+            Debug.Log($"Gaslighting: build requested from outside the editor ({(what == "" ? "win" : what)}).");
+            EditorApplication.delayCall += what switch
+            {
+                "mac" => GaslightingBuild.BuildMac,
+                "all" => GaslightingBuild.BuildAll,
+                _ => GaslightingBuild.BuildWindows,
+            };
         }
     }
 }
