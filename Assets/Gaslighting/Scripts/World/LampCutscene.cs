@@ -73,7 +73,10 @@ namespace Gaslighting
 
         // Globals survive between Play sessions in the editor: start clean.
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics()
+        static void ResetStatics() => ResetState();
+
+        /// <summary>Forget any cutscene in progress (e.g. leaving the level from the pause menu mid-cutscene).</summary>
+        public static void ResetState()
         {
             Playing = false;
             SetSaturation(0f);

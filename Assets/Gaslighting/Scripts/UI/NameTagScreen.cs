@@ -67,10 +67,15 @@ namespace Gaslighting
 
         static void TryShowOnStart()
         {
+            if (!IsometricPlayerController.Instance)
+            {
+                // Not a level (e.g. the main menu): the next time a level starts is a new run, so show the card again.
+                s_Shown = false;
+                return;
+            }
             if (s_Shown || IsOpen) return;
             var settings = Resources.Load<NameTagSettings>("NameTagSettings");
             if (settings && !settings.showOnGameStart) return;
-            if (!IsometricPlayerController.Instance) return; // not a level (e.g. the main menu)
             Show();
         }
 

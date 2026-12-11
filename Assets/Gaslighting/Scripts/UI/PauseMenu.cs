@@ -10,8 +10,9 @@ namespace Gaslighting
 {
     /// <summary>
     /// Pause menu in the same drawn-line style as the name tag and prompts: Esc (or Start on a gamepad) opens it in a
-    /// level; the game, its input and all sound freeze, PAUSED types in and two buttons draw themselves:
-    /// {ESC} RESUME and {Q} EXIT (quits the game). Mouse, arrows / W S + Enter, or the shown keys work.
+    /// level; the game, its input and all sound freeze, PAUSED types in and three buttons draw themselves:
+    /// {ESC} RESUME, {M} MAIN MENU (fades out and returns to the title screen) and {Q} EXIT (quits the game).
+    /// Mouse, arrows / W S + Enter, or the shown keys work.
     /// Created automatically; nothing to set up in the scene.
     /// </summary>
     public class PauseMenu : MonoBehaviour
@@ -21,6 +22,8 @@ namespace Gaslighting
         const int BodySize = 20;     // Proto Mono, as on the card
         const int TitleSize = 66;    // Kyrilla Sans Serif Black, as the card's number
         const float KeyW = 91f, LabelW = 220f, RowH = 61f;
+        const string MainMenuScene = "MainMenu";
+        const float MainMenuFade = 0.6f;
         const float RowX = 960f - (KeyW + LabelW) * 0.5f;
         const float RowY0 = 500f, RowGap = 84f;
 
@@ -37,7 +40,7 @@ namespace Gaslighting
 
         float _line, _t, _closeT = -1f;
         float _prevTimeScale = 1f;
-        bool _prevBlocked, _quitting;
+        bool _prevBlocked, _quitting, _leaving;
         int _selected;
         int _hover = -1;
         Image _background;
@@ -50,7 +53,10 @@ namespace Gaslighting
         {
             IsOpen = false;
             s_Instance = null;
+            s_Leaving = false;
         }
+
+        static bool s_Leaving;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
@@ -61,12 +67,16 @@ namespace Gaslighting
             go.AddComponent<Listener>();
         }
 
-        /// <summary>Watches for Esc in levels and opens the menu.</summary>
+        static Listener s_Listener;
+
+        /// <summary>Watches for Esc in levels and opens the menu; also outlives the level for the trip to the main menu.</summary>
         class Listener : MonoBehaviour
         {
+            void Awake() => s_Listener = this;
+
             void Update()
             {
-                if (IsOpen || NameTagScreen.IsOpen) return;
+                if (IsOpen || NameTagScreen.IsOpen || s_Leaving) return;
                 if (!IsometricPlayerController.Instance) return; // not a level (main menu)
                 if (PausePressed()) Open();
             }
@@ -110,7 +120,7 @@ namespace Gaslighting
             if (s_Instance == this) s_Instance = null;
             if (!IsOpen) return;
             IsOpen = false;
-            if (_quitting) return;
+            if (_quitting || _leaving) return;
             Time.timeScale = _prevTimeScale;
             GameInput.Blocked = _prevBlocked;
             AudioListener.pause = false;
@@ -169,7 +179,8 @@ namespace Gaslighting
             _rows = new[]
             {
                 MakeRow(stage, 0, "{ESC}", "RESUME", Resume),
-                MakeRow(stage, 1, "{Q}", "EXIT", Exit),
+                MakeRow(stage, 1, "{M}", "MAIN MENU", ToMainMenu),
+                MakeRow(stage, 2, "{Q}", "EXIT", Exit),
             };
         }
 
@@ -213,6 +224,7 @@ namespace Gaslighting
             {
                 if (PausePressed()) Resume();
                 else if (KeyDown(Key.Q)) Exit();
+                else if (KeyDown(Key.M)) ToMainMenu();
                 else if (KeyDown(Key.UpArrow) || KeyDown(Key.W)) _selected = (_selected + _rows.Length - 1) % _rows.Length;
                 else if (KeyDown(Key.DownArrow) || KeyDown(Key.S)) _selected = (_selected + 1) % _rows.Length;
                 else if (Confirm()) _rows[_selected].action();
@@ -266,6 +278,32 @@ namespace Gaslighting
             _closeT = 0f;
         }
 
+        /// <summary>Close the menu, fade to black and load the title screen; the next run starts fresh.</summary>
+        public void ToMainMenu()
+        {
+            if (_closeT >= 0f || !s_Listener) return;
+            _leaving = true;
+            s_Leaving = true;
+            _closeT = 0f;
+            s_Listener.StartCoroutine(LeaveToMainMenu(_prevTimeScale));
+        }
+
+        static System.Collections.IEnumerator LeaveToMainMenu(float timeScale)
+        {
+            // Everything stays frozen and silent while the screen goes black.
+            ScreenFade.FadeTo(1f, MainMenuFade);
+            yield return new WaitForSecondsRealtime(MainMenuFade + 0.15f);
+
+            LampCutscene.ResetState();
+            ScreenSaturation.Set(ScreenSaturation.Source.Posters, 0f);
+            KeyInventory.Clear();
+            GameInput.Blocked = false;
+            Time.timeScale = timeScale > 0f ? timeScale : 1f;
+            AudioListener.pause = false;
+            s_Leaving = false;
+            UnityEngine.SceneManagement.SceneManager.LoadScene(MainMenuScene);
+        }
+
         public void Exit()
         {
             if (_closeT >= 0f) return;
@@ -291,11 +329,11 @@ namespace Gaslighting
                                          || Keyboard.current.spaceKey.wasPressedThisFrame))
             || (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
 #else
-        enum Key { Q, UpArrow, W, DownArrow, S }
+        enum Key { Q, M, UpArrow, W, DownArrow, S }
 
         static bool KeyDown(Key k) => Input.GetKeyDown(k switch
         {
-            Key.Q => KeyCode.Q, Key.UpArrow => KeyCode.UpArrow, Key.W => KeyCode.W,
+            Key.Q => KeyCode.Q, Key.M => KeyCode.M, Key.UpArrow => KeyCode.UpArrow, Key.W => KeyCode.W,
             Key.DownArrow => KeyCode.DownArrow, _ => KeyCode.S,
         });
 

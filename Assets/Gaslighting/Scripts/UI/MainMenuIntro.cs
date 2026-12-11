@@ -12,7 +12,7 @@ namespace Gaslighting
     /// Reveal – text wipes in from the left, ease in-out.
     /// Flicker – blinks on/off a few times, then stays on.
     /// Fade   – alpha 0 -> 1, ease in-out.
-    /// Times are seconds from scene start.
+    /// Times are seconds from when the player presses a key on the title screen (<see cref="MainMenuController.Begun"/>).
     /// </summary>
     public class MainMenuIntro : MonoBehaviour
     {
@@ -49,6 +49,7 @@ namespace Gaslighting
 
         IEnumerator Start()
         {
+            while (!MainMenuController.Begun) yield return null;
             float end = 0f;
             foreach (var s in steps)
             {

@@ -48,7 +48,7 @@ namespace Gaslighting
         [Header("Footsteps")]
         [Tooltip("Step sound (empty = the game's default).")]
         public AudioClip footstep;
-        [Range(0f, 1f)] public float footstepVolume = 0.225f;
+        [Range(0f, 1f)] public float footstepVolume = 0.03f;
         [Tooltip("Walk frames where a foot hits the ground (two per loop).")]
         public int[] footContactFrames = { 0, 4 };
         [Range(0f, 0.3f)] public float footstepPitchJitter = 0.08f;

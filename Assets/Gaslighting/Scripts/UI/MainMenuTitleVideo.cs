@@ -5,7 +5,8 @@ using UnityEngine.Video;
 namespace Gaslighting
 {
     /// <summary>
-    /// Plays the GASLIGHT title clip once into a RawImage, then holds its last frame (freeze frame).
+    /// Shows the GASLIGHT title clip's first frame until <see cref="Play"/> is called (the main menu's
+    /// "press any key"), then plays it once into a RawImage and holds its last frame (freeze frame).
     /// </summary>
     [RequireComponent(typeof(VideoPlayer), typeof(RawImage))]
     public class MainMenuTitleVideo : MonoBehaviour
@@ -15,6 +16,9 @@ namespace Gaslighting
 
         VideoPlayer m_Player;
         RenderTexture m_Texture;
+        bool m_PlayRequested;
+
+        public bool IsPlaying => m_PlayRequested;
 
         void Awake()
         {
@@ -34,7 +38,26 @@ namespace Gaslighting
             m_Player.isLooping = false;
             m_Player.audioOutputMode = VideoAudioOutputMode.None;
             m_Player.loopPointReached += Freeze;
+
+            // Decode just the first frame and hold it there until Play().
+            m_Player.sendFrameReadyEvents = true;
+            m_Player.frameReady += OnFirstFrame;
             m_Player.Play();
+        }
+
+        void OnFirstFrame(VideoPlayer vp, long frame)
+        {
+            vp.frameReady -= OnFirstFrame;
+            vp.sendFrameReadyEvents = false;
+            if (!m_PlayRequested) vp.Pause();
+        }
+
+        /// <summary>Start the clip from its first frame.</summary>
+        public void Play()
+        {
+            if (m_PlayRequested) return;
+            m_PlayRequested = true;
+            if (m_Player) m_Player.Play();
         }
 
         // Pausing on the end keeps the last decoded frame in the texture.
@@ -42,7 +65,11 @@ namespace Gaslighting
 
         void OnDestroy()
         {
-            if (m_Player) m_Player.loopPointReached -= Freeze;
+            if (m_Player)
+            {
+                m_Player.loopPointReached -= Freeze;
+                m_Player.frameReady -= OnFirstFrame;
+            }
             if (m_Texture) m_Texture.Release();
         }
     }

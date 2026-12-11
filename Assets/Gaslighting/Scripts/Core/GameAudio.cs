@@ -30,6 +30,9 @@ namespace Gaslighting
         public static float HumVolume = 0.12f;
         /// <summary>Seconds to fade the music out when a cutscene starts / back in after.</summary>
         public static float MusicFadeOut = 1.2f, MusicFadeIn = 2.5f;
+        /// <summary>Music and hum both start silent and only fade in after this many seconds (the music track opens
+        /// with a few seconds of silence, so this keeps the two layers arriving together).</summary>
+        public static float MusicStartDelay = 5f;
 
         static AudioClip s_Switch, s_Buzz, s_Step, s_Door, s_Key, s_Courtyard, s_War, s_Music, s_Hum;
 
@@ -103,6 +106,7 @@ namespace Gaslighting
         // Music plus a hum layered on top; each has its own level, all fade together.
         readonly System.Collections.Generic.List<(AudioSource src, System.Func<float> volume)> _layers = new();
         float _musicLevel; // 0..1 overall fade
+        float _musicClock; // seconds since the music started (unscaled, so menus/pauses don't hold it back)
 
         void StartMusic()
         {
@@ -128,9 +132,11 @@ namespace Gaslighting
         {
             if (_layers.Count == 0) return;
             // Silent during cutscenes (they have their own ambience); picks up where it left off afterwards.
+            _musicClock += Time.unscaledDeltaTime;
+            bool waiting = _musicClock < MusicStartDelay;
             bool cutscene = LampCutscene.Playing;
             float rate = 1f / Mathf.Max(0.05f, cutscene ? MusicFadeOut : MusicFadeIn);
-            _musicLevel = Mathf.MoveTowards(_musicLevel, cutscene ? 0f : 1f, rate * Time.unscaledDeltaTime);
+            _musicLevel = waiting ? 0f : Mathf.MoveTowards(_musicLevel, cutscene ? 0f : 1f, rate * Time.unscaledDeltaTime);
 
             foreach (var (src, volume) in _layers)
             {

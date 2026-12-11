@@ -165,7 +165,7 @@ MonoBehaviour:
   - {x: 211, y: 343}
   - {x: 205, y: 337}
   footstep: {fileID: 0}
-  footstepVolume: 0.225
+  footstepVolume: 0.03
   footContactFrames: 0000000004000000
   footstepPitchJitter: 0.08
 --- !u!1 &5228175387197892964
